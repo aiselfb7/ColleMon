@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' blob: data: https://assets.tcgdex.net https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com https://www.pokepedia.fr https://tcgplayer-cdn.tcgplayer.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.github.com https://api.tcgdex.net https://assets.tcgdex.net https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com https://www.pokepedia.fr https://tcgplayer-cdn.tcgplayer.com; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ColleMon">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="robots" content="noindex">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icones/180.png">
+  <title>ColleMon</title>
+  <link rel="icon" href="icone.svg">
+  <meta name="theme-color" content="#151a21">
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="telephone.css">
+</head>
+<body>
+  <header class="reliure">
+    <a class="marque" href="#/series"><img src="icone.svg" alt="" width="34" height="34"><span class="mot">Colle<b>Mon</b></span></a>
+    <nav aria-label="Navigation principale">
+      <a href="#/series" data-onglet="catalogue">Catalogue</a>
+      <a href="#/collection" data-onglet="collection">Ma collection</a>
+      <a href="#/ventes" data-onglet="marche">Marché</a>
+      <a href="#/reglages" data-onglet="reglages">Réglages</a>
+    </nav>
+    <div class="droite-entete">
+      <div class="retour" role="group" aria-label="Annuler ou rétablir">
+        <button type="button" id="annuler" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+        <button type="button" id="retablir" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+      </div>
+      <form role="search" id="recherche">
+        <input type="search" name="q" placeholder="Chercher une carte" title="Nom, numéro ou série" aria-label="Rechercher une carte" autocomplete="off">
+      </form>
+      <a class="mon-profil" href="#/profil" data-onglet="profil" title="Mon profil"><span id="mon-avatar" hidden></span><span class="nom">Mon profil</span></a>
+    </div>
+  </header>
+  <div id="bandeau" role="status"></div>
+  <main id="page" tabindex="-1"></main>
+  <dialog id="fiche" aria-label="Fiche de la carte"></dialog>
+  <dialog id="recadrage" aria-label="Ma photo de la carte"></dialog>
+  <dialog id="vente" aria-label="Vendre une carte"></dialog>
+  <dialog id="classeur" aria-label="Classeur"></dialog>
+  <dialog id="partage" aria-label="Partager ma collection"></dialog>
+  <dialog id="population" aria-label="Population de la carte"></dialog>
+  <dialog id="zoom" aria-label="Carte agrandie"></dialog>
+  <div id="annonce" role="status" popover="manual"></div>
+  <div id="accueil"></div>
+  <script type="module" src="accueil.js"></script>
+</body>
+</html>

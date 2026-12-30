@@ -1,0 +1,43 @@
+/* Seulement sur le téléphone : onglets en bas, sous le pouce, et bords de l'écran respectés. */
+:root { --haut-ecran: env(safe-area-inset-top, 0px); --bas-ecran: env(safe-area-inset-bottom, 0px); --onglets: calc(3.6rem + var(--bas-ecran)); -webkit-text-size-adjust: 100%; }
+html { overscroll-behavior-y: none; }
+body { -webkit-tap-highlight-color: transparent; padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px); }
+button, a, label, select { touch-action: manipulation; }
+/* Sous 16 px, l'iPhone agrandit toute la page dès qu'on touche un champ. */
+input, select, textarea { font-size: 16px !important; }
+
+.reliure, .reliure:is(*) { position: sticky; top: 0; z-index: 6; display: flex; gap: .7rem; min-height: 0; padding: calc(var(--haut-ecran) + .5rem) 1rem .5rem; }
+.reliure .marque .mot { display: none; }
+.reliure .marque img { width: 30px; height: 30px; }
+.reliure .droite-entete { flex: 1; min-height: 2.6rem; gap: .5rem; }
+.reliure #recherche { max-width: none; order: -1; }
+.reliure nav { position: fixed; inset: auto 0 0; z-index: 6; display: grid; grid-template-columns: repeat(4, 1fr); min-height: 0; height: var(--onglets); padding-bottom: var(--bas-ecran); background: var(--entete); border-top: 1px solid var(--trait); overflow: visible; }
+.reliure nav a { display: grid; justify-items: center; align-content: center; gap: .2rem; padding: 0; border: 0; font-size: .72rem; line-height: 1.1; }
+.reliure nav a::before { content: ''; width: 24px; height: 24px; background: currentColor; -webkit-mask: var(--dessin) center / contain no-repeat; mask: var(--dessin) center / contain no-repeat; }
+.reliure nav [data-onglet=catalogue] { --dessin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='3.5' y='3.5' width='7' height='7' rx='1.5'/%3E%3Crect x='13.5' y='3.5' width='7' height='7' rx='1.5'/%3E%3Crect x='3.5' y='13.5' width='7' height='7' rx='1.5'/%3E%3Crect x='13.5' y='13.5' width='7' height='7' rx='1.5'/%3E%3C/svg%3E"); }
+.reliure nav [data-onglet=collection] { --dessin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='8' y='3' width='12' height='16.5' rx='2'/%3E%3Cpath d='M8 7 4.6 8.2a1.5 1.5 0 0 0-.9 1.9l3.6 10a1.5 1.5 0 0 0 1.9.9l4.2-1.5'/%3E%3C/svg%3E"); }
+.reliure nav [data-onglet=marche] { --dessin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M12.6 3.5H20v7.4l-8.7 8.7a1.7 1.7 0 0 1-2.4 0l-5-5a1.7 1.7 0 0 1 0-2.4z'/%3E%3Cpath d='M16 7.9v.1'/%3E%3C/svg%3E"); }
+.reliure nav [data-onglet=reglages] { --dessin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M4 7h9m5 0h2M4 17h2m5 0h9'/%3E%3Ccircle cx='15.5' cy='7' r='2.5'/%3E%3Ccircle cx='8.5' cy='17' r='2.5'/%3E%3C/svg%3E"); }
+
+main { padding: 1.2rem 1rem calc(var(--onglets) + 2.5rem); }
+#remonter { bottom: calc(var(--onglets) + .8rem); }
+#annonce:popover-open { bottom: calc(var(--onglets) + .8rem); width: max-content; }
+dialog { max-height: calc(100dvh - var(--haut-ecran) - var(--bas-ecran)); overscroll-behavior: contain; }
+
+/* Ouverture, installation et liaison */
+#accueil { position: fixed; inset: 0; z-index: 20; display: grid; justify-items: center; align-content: center; gap: 1.1rem; padding: calc(var(--haut-ecran) + 1.5rem) 1.6rem calc(var(--bas-ecran) + 1.5rem); overflow-y: auto; background: var(--fond); text-align: center; }
+#accueil[hidden] { display: none; }
+#accueil > * { max-width: 24rem; margin: 0; }
+#accueil h1 { font-size: 1.7rem; }
+#accueil ol { display: grid; gap: .9rem; padding-left: 1.4rem; text-align: left; font-size: 1.05rem; }
+#accueil .signe svg { width: 1.5rem; height: 1.5rem; vertical-align: -.35rem; fill: none; stroke: var(--accent-texte); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#accueil .bouton { padding: .75rem 1.5rem; }
+#accueil .erreur { padding: .8rem 1rem; border-radius: 10px; background: var(--alerte); }
+#accueil .attente { color: var(--discret); }
+#accueil details { width: 100%; }
+#accueil summary { color: var(--discret); cursor: pointer; }
+#accueil form { display: grid; gap: .8rem; margin-top: .8rem; }
+#accueil form input { width: 100%; padding: .7rem .9rem; border: 1px solid var(--trait-fort); border-radius: 10px; background: var(--champ); }
+.viseur { width: min(78vw, 20rem); aspect-ratio: 1; overflow: hidden; border: 3px solid var(--accent); border-radius: 20px; }
+.viseur video { width: 100%; height: 100%; object-fit: cover; }
+#zoom { padding-block: calc(var(--haut-ecran) + 1rem) calc(var(--bas-ecran) + 1rem); }
