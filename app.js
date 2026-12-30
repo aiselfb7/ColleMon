@@ -2605,7 +2605,7 @@ const changerLogo = essayer(async (image) => {
   if (location.hash.startsWith('#/reglages')) afficher(true);
 });
 
-const ADRESSE_MOBILE = 'https://aiselfb7.github.io/collemon/';
+const ADRESSE_MOBILE = 'https://aiselfb7.github.io/ColleMon/';
 const depuis = (date) => new Date(date).toLocaleString('fr-FR', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
 
 /** Un texte en QR code, toujours noir sur blanc pour que l'appareil photo le lise. */
