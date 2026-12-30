@@ -2,11 +2,11 @@
 // Le portefeuille et les cartes gardées sont tenus par serveur/jeu.js ; le palmarès des tirages reste dans ce navigateur.
 import { creerPaquet, manier } from './paquet.js';
 import { rarete } from './raretes.js';
-import { booster, tirer } from './tirage.js';
+import { booster, dieuDe, sortes, tirer } from './tirage.js';
 import { creerPaliers, nomPalier } from './paliers.js';
 
 const CLE = 'simulateur';
-const VIDE = { boosters: 0, items: 0, chiffres: 0, depense: 0, valeur: 0, valeurChiffree: 0, belles: [] };
+const VIDE = { boosters: 0, items: 0, chiffres: 0, depense: 0, valeur: 0, valeurChiffree: 0, dieux: {}, belles: [] };
 const QUANTITES = [1, 10, 36, 100];
 const GARDEES = 24; // plus beaux tirages gardés
 const MONTREES = 20; // au plus, cartes dévoilées une à une quand on ouvre beaucoup de boosters
@@ -19,15 +19,20 @@ function lireTotal() {
 }
 function garderTotal(t) { try { localStorage.setItem(CLE, JSON.stringify(t)); } catch { /* navigation privée */ } }
 
+/** Le God pack ou le Demi-god pack de ce tirage, { nom, quoi, chance }, s'il en est un. */
+const dieuDu = (tirage) => tirage.find((t) => t.dieu)?.dieu;
+
 /** Ajoute au total des boosters ouverts, avec ce qu'ils ont coûté en tout (ou null) et, pour un coffret, ses cartes promo. */
 export function ajouterAuTotal(total, boosters, cout, promos = null) {
   const tirages = [...boosters.flat(), ...(promos ?? [])];
   const valeur = valeurDe(tirages);
   const belles = [...total.belles, ...tirages.filter((t) => t.carte.price).map(({ carte: { id, name, number, image, setId, setName, official, rarity, price } }) => ({ id, name, number, image, setId, setName, official, rarity, price }))]
     .sort((a, b) => b.price.amount - a.price.amount);
+  const dieux = { ...total.dieux };
+  for (const b of boosters) { const d = dieuDu(b); if (d) dieux[d.nom] = (dieux[d.nom] ?? 0) + 1; }
   return {
     boosters: total.boosters + boosters.length, items: (total.items ?? 0) + (promos ? 1 : 0), valeur: total.valeur + valeur,
-    chiffres: total.chiffres + (cout === null ? 0 : boosters.length), depense: total.depense + (cout ?? 0), valeurChiffree: total.valeurChiffree + (cout === null ? 0 : valeur),
+    chiffres: total.chiffres + (cout === null ? 0 : boosters.length), depense: total.depense + (cout ?? 0), valeurChiffree: total.valeurChiffree + (cout === null ? 0 : valeur), dieux,
     belles: belles.filter((c, i) => belles.findIndex((x) => x.id === c.id) === i).slice(0, GARDEES),
   };
 }
@@ -42,6 +47,7 @@ export function regrouper(tirages) {
 /**
  * Les chances par rareté pour un lot de boosters `[[places, combien], …]`, la plus courante d'abord.
  * `attendu` : combien de cartes en moyenne ; `auMoins` : probabilité d'en avoir au moins une ; `p` : par booster ; `sources` : les tirages qui comptent.
+ * Les God packs ont leur ligne, avec `dieu` : { nom, quoi, compte }.
  */
 export function chancesDe(lot) {
   const lignes = new Map();
@@ -55,8 +61,9 @@ export function chancesDe(lot) {
       l.p += place.n / x.sur; l.rate *= (1 - 1 / x.sur) ** place.n; l.eclat = Math.max(l.eclat, x.eclat); l.sources.push(x);
       ici.set(cle, l);
     }
+    for (const d of places.dieux ?? []) ici.set(`${d.nom} : ${d.quoi}`, { raretes: [], p: d.chance, rate: 1 - d.chance, eclat: 3, sources: [], dieu: d });
     for (const [cle, l] of ici) {
-      const ligne = lignes.get(cle) ?? { raretes: l.raretes, eclat: 0, attendu: 0, rate: 1, sources: [] };
+      const ligne = lignes.get(cle) ?? { cle, raretes: l.raretes, dieu: l.dieu, eclat: 0, attendu: 0, rate: 1, sources: [] };
       ligne.attendu += l.p * combien; ligne.rate *= l.rate ** combien; ligne.eclat = Math.max(ligne.eclat, l.eclat); ligne.sources.push(...l.sources);
       lignes.set(cle, ligne);
     }
@@ -67,11 +74,14 @@ export function chancesDe(lot) {
 /** Les cartes les plus chères du lot, avec la probabilité d'en tirer au moins une. */
 export function visees(lot, combien) {
   const cartes = new Map();
-  for (const [places, n] of lot) for (const { chances, n: fois } of places) for (const x of chances) for (const c of x.cartes) {
-    if (!c.price) continue;
-    const v = cartes.get(c.id) ?? { carte: c, rate: 1 };
-    v.rate *= (1 - Math.min(1, fois / x.sur / x.cartes.length)) ** n; // pas deux fois la même dans un booster
-    cartes.set(c.id, v);
+  for (const [places, n] of lot) {
+    const ici = new Map(); // carte → la probabilité qu'un booster la contienne ; pas deux fois la même dans un booster
+    for (const [part, sorte] of sortes(places)) for (const { chances, n: fois } of sorte) for (const x of chances) for (const c of x.cartes) if (c.price) ici.set(c, (ici.get(c) ?? 0) + part * Math.min(1, fois / x.sur / x.cartes.length));
+    for (const [c, p] of ici) {
+      const v = cartes.get(c.id) ?? { carte: c, rate: 1 };
+      v.rate *= (1 - Math.min(1, p)) ** n;
+      cartes.set(c.id, v);
+    }
   }
   return [...cartes.values()].sort((a, b) => b.carte.price.amount - a.carte.price.amount).slice(0, combien).map(({ carte, rate }) => ({ carte, auMoins: 1 - rate }));
 }
@@ -141,6 +151,8 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
   const animer = (el, etapes, reglages) => (calme() ? Promise.resolve() : el.animate(etapes, { fill: 'both', easing: 'cubic-bezier(.2,.7,.2,1)', ...reglages }).finished.catch(() => {}));
   const paquet = creerPaquet({ h, photo, logo, animer, calme });
   const symbole = (cle) => { const r = rarete(cle); return h('span', { class: 'symbole-carte', title: r.nom }, r.symbole()); };
+  /** L'étiquette dorée d'un God pack, la même partout. */
+  const etiquette = (nom, reste) => nom && h('b', { class: 's-dieu', ...reste }, nom);
   const lien = (...parties) => `#/simulateur/${parties.map(encodeURIComponent).join('/')}`;
   const connus = new Map(); // séries déjà lues : { serie, places }
   let combien = 1; // gardé d'un booster à l'autre
@@ -260,7 +272,7 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
     const eres = await api('GET', '/api/simulateur');
     if (!eres.length) return lieu('boosters', pasEncore());
     const page = rayons('Quel booster on ouvre ?', 'Chercher une série');
-    page.zone.append(...eres.map((e) => rayon(e.name, e.sets.map((s) => tuile(lien('booster', s.id), s.name, null, `${s.name} ${e.name}`, photo(s.art, s, 'photo'), prixDe(s.cost))))));
+    page.zone.append(...eres.map((e) => rayon(e.name, e.sets.map((s) => tuile(lien('booster', s.id), s.name, null, `${s.name} ${e.name} ${dieuDe(s.id) ?? ''}`, [photo(s.art, s, 'photo'), etiquette(dieuDe(s.id), { title: 'On peut en trouver un dans cette série' })], prixDe(s.cost))))));
     return lieu('boosters', page.el, eres[0].sets[0].art?.photo);
   }
 
@@ -287,7 +299,8 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
       let sur = false;
       zone.replaceChildren(...(t.boosters ? [h('h1', {}, 'Mes tirages'),
         h('p', { class: 's-phrase nombre' }, `${pluriel(t.boosters, 'booster')} ouvert${t.boosters > 1 ? 's' : ''}${t.items ? `, dont ceux de ${pluriel(t.items, 'coffret')}` : ''}. Tu en as sorti `, h('strong', {}, `${euros(t.valeur)} de cartes`),
-          t.chiffres > 0 && (t.chiffres === t.boosters ? (t.depense ? `, pour ${euros(t.depense)} dépensés pour de faux` : ', sans rien dépenser') : `. Là où le prix est connu : ${euros(t.valeurChiffree)} de cartes pour ${euros(t.depense)}`), '.'),
+          t.chiffres > 0 && (t.chiffres === t.boosters ? (t.depense ? `, pour ${euros(t.depense)} dépensés pour de faux` : ', sans rien dépenser') : `. Là où le prix est connu : ${euros(t.valeurChiffree)} de cartes pour ${euros(t.depense)}`), '.',
+          Object.keys(t.dieux).length > 0 && ` Tu as trouvé ${Object.entries(t.dieux).map(([nom, n]) => pluriel(n, nom)).join(' et ')} !`),
         t.belles.length > 0 && h('h2', {}, 'Les plus belles'),
         t.belles.length > 0 && h('ul', { class: 's-grille' }, t.belles.map((c) => carteTiree({ carte: c, n: 1, eclat: 0 }))),
         h('button', { type: 'button', class: 'lien petit', onclick: (e) => { if (sur) { garderTotal(VIDE); remplir(); } else { sur = true; e.currentTarget.textContent = 'Appuie encore pour tout remettre à zéro'; } } }, 'Remettre à zéro')]
@@ -436,12 +449,14 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
       precharger(aMontrer(article ? prets.slice(0, 1) : prets));
     }
     const precharger = (tirages) => { for (const t of tirages) if (t.carte.image) new Image().src = adresse(t.carte.image, 'high'); };
-    /** Un seul booster se découvre en entier ; à partir de dix, seulement les belles cartes ; au-delà, les plus belles. */
+    /** Un seul booster se découvre en entier ; à partir de dix, seulement les belles cartes ; au-delà, les plus belles. Un God pack se garde pour la fin, d'un bloc. */
     function aMontrer(boosters) {
       if (boosters.length === 1) return boosters[0].tirage;
-      const belles = boosters.flatMap((b) => b.tirage).filter((t) => t.eclat).sort((a, b) => a.eclat - b.eclat || (a.carte.price?.amount ?? 0) - (b.carte.price?.amount ?? 0));
+      const [dieux, belles] = [[], []];
+      for (const t of boosters.flatMap((b) => b.tirage)) if (t.eclat) (t.dieu ? dieux : belles).push(t);
+      belles.sort((a, b) => a.eclat - b.eclat || (a.carte.price?.amount ?? 0) - (b.carte.price?.amount ?? 0));
       const rares = belles.filter((t) => t.eclat > 1);
-      return (boosters.length >= 36 && rares.length ? rares : belles).slice(-MONTREES);
+      return [...(boosters.length >= 36 && rares.length ? rares : belles).slice(-Math.max(5, MONTREES - dieux.length)), ...dieux.sort((a, b) => b.dieu.chance - a.dieu.chance)];
     }
 
     // 1. L'emballage fermé, et les chances
@@ -528,18 +543,18 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
       const seule = lot.length === 1;
       const recente = quoi.recente();
       const anciennes = new Map([...el.querySelectorAll('.s-chance')].map((l) => [l.dataset.cle, l])); // les barres glissent d'une quantité à l'autre
+      const dieux = lignes.filter((l) => l.dieu);
       const rangs = lignes.map((l) => {
-        const cle = l.raretes.join('|');
-        const li = anciennes.get(cle) ?? h('li', { class: 's-chance', 'data-cle': cle, 'data-eclat': l.eclat }, h('span', { class: 's-symboles' }, l.raretes.slice(0, 2).map(symbole)), h('span', { class: 's-rarete' }, nomsRaretes(l.raretes)), h('strong', { class: 'nombre' }), h('span', { class: 's-barre' }, h('i', {})), h('span', { class: 's-taux nombre' }));
+        const li = anciennes.get(l.cle) ?? h('li', { class: 's-chance', 'data-cle': l.cle, 'data-eclat': l.eclat }, h('span', { class: 's-symboles' }, l.raretes.slice(0, 2).map(symbole)), h('span', { class: 's-rarete' }, l.dieu ? etiquette(l.dieu.nom) : nomsRaretes(l.raretes)), h('strong', { class: 'nombre' }), h('span', { class: 's-barre' }, h('i', {})), h('span', { class: 's-taux nombre' }));
         li.querySelector('strong').textContent = pourcent(l.auMoins);
         li.querySelector('i').style.width = `${Math.max(l.auMoins * 100, .8)}%`;
-        li.querySelector('.s-taux').textContent = [unSur(l.p), lot.reduce((n, [, x]) => n + x, 0) > 1 && l.attendu >= 1.5 && `environ ${Math.round(l.attendu)} en tout`].filter(Boolean).join(', ');
+        li.querySelector('.s-taux').textContent = l.dieu ? `${unSur(l.p)} : ${l.dieu.quoi}` : [unSur(l.p), lot.reduce((n, [, x]) => n + x, 0) > 1 && l.attendu >= 1.5 && `environ ${Math.round(l.attendu)} en tout`].filter(Boolean).join(', ');
         return li;
       });
       el.replaceChildren(h('h2', {}, titre), h('ul', { class: 's-lignes' }, rangs),
         cartes.length > 0 && h('h3', {}, 'Les cartes à viser'),
         cartes.length > 0 && h('ul', { class: 's-visees' }, cartes.map(({ carte, auMoins }) => h('li', {}, h('button', { type: 'button', class: 's-carte', 'aria-label': `Agrandir ${carte.name}`, onclick: () => agrandir(carte) }, image(carte, 'low')), h('strong', { class: 'nombre' }, pourcent(auMoins)), h('span', { class: 'nombre' }, euros(carte.price.amount))))),
-        h('p', { class: 's-note' }, classique ? 'Toujours trois réimpressions différentes. On suppose que les trente sortent aussi souvent les unes que les autres : Pokémon ne publie pas ses taux.' : `Pokémon ne publie pas ses taux. ${recente ? 'Ceux-ci viennent de collectionneurs qui ont compté des milliers de boosters anglais.' : seule ? 'Pour cette époque, ce sont des estimations de collectionneurs.' : 'Pour les séries d’avant Épée et Bouclier, ce sont des estimations.'} Une carte reverse compte au prix de la carte normale.`));
+        h('p', { class: 's-note' }, classique ? 'Toujours trois réimpressions différentes. On suppose que les trente sortent aussi souvent les unes que les autres : Pokémon ne publie pas ses taux.' : `Pokémon ne publie pas ses taux. ${recente ? 'Ceux-ci viennent de collectionneurs qui ont compté des milliers de boosters anglais.' : seule ? 'Pour cette époque, ce sont des estimations de collectionneurs.' : 'Pour les séries d’avant Épée et Bouclier, ce sont des estimations.'}${dieux.length ? dieux.every((l) => l.dieu.compte) ? ` Pour le ${dieux[0].dieu.nom}, le compte est de ${dieux[0].dieu.compte}.` : ` Ceux des ${dieux.at(-1).dieu.nom}s sont estimés : ils sont trop rares pour être bien comptés.` : ''} Une carte reverse compte au prix de la carte normale.`));
     }
 
     /** Le coffret fermé : il s'incline un peu dans la main, et s'ouvre d'un clic, dans un éclat de lumière. */
@@ -584,7 +599,7 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
       const casier = (b, i) => {
         if (!b.ouvert) return h('button', { type: 'button', class: 's-case', 'aria-label': `Ouvrir le booster ${i + 1}, ${b.serie.name}`, onclick: () => un(b) }, photo(b.art, b.serie, 'photo'));
         const [mieux] = regrouper(b.tirage);
-        const el = h('button', { type: 'button', class: 's-case s-ouverte', 'data-eclat': mieux.eclat, 'aria-label': `Agrandir ${mieux.carte.name}`, onclick: () => agrandir(mieux.carte) }, h('span', { class: 's-face' }, image(mieux.carte, 'low')), h('span', { class: 's-prix nombre' }, euros(valeurDe(b.tirage))));
+        const el = h('button', { type: 'button', class: 's-case s-ouverte', 'data-eclat': mieux.eclat, 'aria-label': `Agrandir ${mieux.carte.name}`, onclick: () => agrandir(mieux.carte) }, h('span', { class: 's-face' }, image(mieux.carte, 'low')), etiquette(dieuDu(b.tirage)?.nom), h('span', { class: 's-prix nombre' }, euros(valeurDe(b.tirage))));
         if (b === vient) animer(el, [{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380 });
         return el;
       };
@@ -676,13 +691,26 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
         const dessous = pile.children.length > 1 && pile.firstElementChild;
         if (dessous && suite[rang + 1].eclat) remettre = setTimeout(() => dessous.classList.add('s-cachee'), calme() ? 0 : 400);
       };
+      let annonce; // le God pack déjà annoncé
+      /** L'étiquette dorée claque sur la carte, puis se range au-dessus de la pile jusqu'à la fin du booster. */
+      const annoncerDieu = (dieu) => {
+        annonce = dieu;
+        const el = etiquette(dieu.nom, { style: `--n:${dieu.nom.length}` });
+        scene.append(el);
+        const rangee = getComputedStyle(el).transform;
+        animer(el, [{ transform: 'scale(2.6) rotate(12deg)', opacity: 0 }, { transform: 'scale(.92) rotate(-3deg)', opacity: 1, offset: .12 }, { transform: 'none', offset: .19 }, { transform: 'scale(1.04)', offset: .72, easing: 'cubic-bezier(.6,0,.2,1)' }, { transform: rangee }], { duration: 2500, easing: 'ease-out' });
+        animer(pile, [{ transform: 'none' }, { transform: 'scale(.95)', offset: .3 }, { transform: 'none' }], { duration: 420, delay: 260, fill: 'none' });
+        animer(scene.querySelector('.s-halo'), [{ transform: 'scale(.55)' }, { transform: 'scale(1.35)', offset: .4 }, { transform: 'none' }], { duration: 1300, delay: 240, fill: 'none' });
+      };
       const legender = () => {
         const t = suite[rang];
         const cachee = pile.lastElementChild.classList.contains('s-cachee');
+        if (t.dieu !== annonce) { scene.querySelector('.s-dieu')?.remove(); if (!cachee) annoncerDieu(t.dieu); } // il ne reste que des cartes de God pack après la première
+        scene.classList.toggle('s-divin', Boolean(annonce) && t.dieu === annonce);
         scene.dataset.eclat = t.eclat;
         scene.classList.toggle('s-devoilee', !cachee);
         nom.textContent = cachee ? (t.eclat ? 'Retourne-la…' : '') : t.carte.name;
-        details.replaceChildren(...(cachee ? [] : [symbole(t.carte.rarity), `${t.carte.rarity === 'Sans Rareté' ? 'Réimpression' : rarete(t.carte.rarity).court}${t.reverse ? ' reverse' : ''}`, t.carte.price && h('span', { class: 's-prix nombre' }, euros(t.carte.price.amount)), t.eclat > 1 && t.sur > 1 && h('span', { class: 's-chanceux nombre' }, unSur(1 / t.sur))].filter(Boolean)));
+        details.replaceChildren(...(cachee ? [] : [symbole(t.carte.rarity), `${t.carte.rarity === 'Sans Rareté' ? 'Réimpression' : rarete(t.carte.rarity).court}${t.reverse ? ' reverse' : ''}`, t.carte.price && h('span', { class: 's-prix nombre' }, euros(t.carte.price.amount)), t.dieu && h('span', { class: 'lecteur' }, t.dieu.nom), t.eclat > 1 && (t.dieu || t.sur > 1) && h('span', { class: 's-chanceux nombre' }, unSur(t.dieu?.chance ?? 1 / t.sur))].filter(Boolean)));
         pile.lastElementChild.setAttribute('aria-label', cachee ? 'Retourner la carte' : `${t.carte.name}. ${rang + 1 < suite.length ? 'Carte suivante' : 'Voir le résultat'}`);
         compte.textContent = `${rang + 1} sur ${suite.length}`;
       };
@@ -740,6 +768,7 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
       const valeur = valeurDe(tous);
       const cout = quoi.cout();
       const lots = regrouper(tous);
+      const dieux = prets.map((b) => dieuDu(b.tirage)).filter(Boolean).sort((a, b) => a.chance - b.chance);
       const entier = n === 1 && !article;
       // Ce qu'il me reste de cette ouverture : une carte vendue ou notée depuis sa fiche en sort.
       const restantes = new Map(aRanger(tous).map(([id, kind, q]) => [`${id}|${kind}`, q]));
@@ -779,15 +808,17 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
       if (reste) reste.addEventListener('toggle', () => { if (reste.children.length === 1) reste.append(h('ul', { class: 's-grille' }, autres.map(carteDuLot))); });
       const encore = cadeau ? h('a', { class: 'bouton fort', href: lien('paliers') }, 'Retour aux paliers')
         : h('button', { type: 'button', class: 'bouton fort', onclick: () => { ferme(); scrollTo(0, 0); } }, `${article ? 'Rouvrir le même' : 'Rouvrir'}, ${euros(cout)}`);
-      const comparer = n >= 9 && chancesDe(quoi.lot()).map((l) => ({ ...l, eus: prets.flatMap((b) => b.tirage).filter((t) => l.sources.includes(t.source)).length })).filter((l) => l.eus || l.attendu >= .5);
+      const eus = (l) => (l.dieu ? dieux.filter((d) => d.nom === l.dieu.nom && d.quoi === l.dieu.quoi) : tous.filter((t) => l.sources.includes(t.source) || (t.dieu && l.raretes.includes(t.carte.rarity)))).length;
+      const comparer = n >= 9 && chancesDe(quoi.lot()).map((l) => ({ ...l, eus: eus(l) })).filter((l) => l.eus || l.attendu >= .5);
       const combienDe = (x) => x.toLocaleString('fr-FR', { maximumFractionDigits: x < 10 ? 1 : 0 });
       zone.replaceChildren(h('div', { class: 's-resultat' },
-        h('div', { class: 's-bilan' }, h('div', {}, h('p', { class: 's-valeur nombre', role: 'status' }, euros(valeur)),
-          h('p', { class: 'nombre' }, `de cartes pour ${article ? 'un coffret' : n > 1 ? `${n} boosters` : 'un booster'} ${cadeau ? `offert${article || n === 1 ? '' : 's'}` : `à ${euros(cout)}`}`)),
+        h('div', { class: 's-bilan' }, h('div', {}, h('p', { class: 's-valeur nombre', role: 'status' }, euros(valeur), [...new Set(dieux.map((d) => d.nom))].map((nom) => etiquette(nom))),
+          h('p', { class: 'nombre' }, `de cartes pour ${article ? 'un coffret' : n > 1 ? `${n} boosters` : 'un booster'} ${cadeau ? `offert${article || n === 1 ? '' : 's'}` : `à ${euros(cout)}`}`),
+          dieux.length > 0 && h('p', { class: 'nombre' }, `Un ${dieux[0].nom}, c’est ${unSur(dieux[0].chance)}.`)),
         h('div', { class: 's-boutons' }, encore, !cadeau && h('a', { class: 'bouton', href: article ? lien('coffrets') : '#/simulateur' }, article ? 'Un autre coffret' : 'Un autre booster'))),
         paliers.franchis(atteints),
         ventes,
-        comparer && h('ul', { class: 's-bilan-raretes', 'aria-label': 'Ce que tu as eu, et ce qu’on a en moyenne' }, comparer.map((l) => h('li', { 'data-eclat': l.eclat }, h('strong', { class: 'nombre' }, l.eus), h('span', {}, nomsRaretes(l.raretes)), h('span', { class: 'petit discret nombre' }, `en moyenne ${combienDe(l.attendu)}`)))),
+        comparer && h('ul', { class: 's-bilan-raretes', 'aria-label': 'Ce que tu as eu, et ce qu’on a en moyenne' }, comparer.map((l) => h('li', { 'data-eclat': l.eclat }, h('strong', { class: 'nombre' }, l.eus), h('span', {}, l.dieu ? l.dieu.nom : nomsRaretes(l.raretes)), h('span', { class: 'petit discret nombre' }, l.dieu ? unSur(l.p) : `en moyenne ${combienDe(l.attendu)}`)))),
         belles.length ? h('ul', { class: 's-grille' }, belles.map(carteDuLot)) : h('p', { class: 'discret' }, 'Aucune belle carte cette fois.'), reste));
       scrollTo(0, 0);
       encore.focus({ preventScroll: true });

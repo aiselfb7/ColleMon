@@ -134,24 +134,65 @@ const PARTICULIERES = {
 };
 const EPOQUES = [[/^(base|neo)/, wotc], [/^ecard/, ecard], [/^ex\d/, ex], [/^(dp|pl)\d/, dp], [/^(hgss|col)/, hgss], [/^bw/, bw], [/^(xy|g1)/, xy], [/^sm/, sm], [/^swsh/, eb], [/^(sv|me)\d/, ev]];
 
-/** Les places d'un booster de cette série, avec les cartes possibles pour chacune, ou null si on ne sait pas le remplir. */
+// --- God packs ---------------------------------------------------------------
+
+// De très rares boosters sans aucune carte ordinaire, ou, pour un Demi-god pack, qui finissent par trois belles cartes. Pokémon ne les annonce pas.
+// Trois guides de collectionneurs donnent les mêmes séries et les mêmes contenus (FreshPulls, The Trainer Court, Tabletop Meta).
+// Les chances ont été comptées pour Héros Transcendants (`compte`) ; ailleurs, elles sont estimées : de 1 sur 3 000 à 1 sur 5 000 pour Évolutions Prismatiques.
+const AR = rare('Illustration rare');
+const SAR = rare('Illustration spéciale rare');
+const MAR = rare('Mega Attack Rare');
+const nommee = (nom) => (c) => c.name === nom;
+const evoli = nomme(/^(Évoli|Aquali|Voltali|Pyroli|Mentali|Noctali|Phyllali|Givrali|Nymphali)-ex$/);
+const promises = (n, test, eclat) => place(n, test, [[1, test, eclat]]);
+const lignee = (petit, moyen, grand) => [...base(4, 3), promises(1, et(AR, nommee(petit)), 2), promises(1, et(AR, nommee(moyen)), 2), promises(1, et(SAR, nommee(grand)), 3)];
+const NOIR_ET_BLANC = [{ nom: 'God pack', sur: 3000, quoi: 'neuf AR et une SAR', tirages: [[promises(9, AR, 2), promises(1, SAR, 3)]] }];
+/** Du plus rare au plus courant. `tirages` : ses contenus possibles, aussi fréquents les uns que les autres. */
+const DIEUX = new Map(Object.entries({
+  'sv03.5': [{ nom: 'Demi-god pack', sur: 1500, quoi: 'un starter et ses deux évolutions, en AR et en SAR', tirages: [lignee('Bulbizarre', 'Herbizarre', 'Florizarre-ex'), lignee('Salamèche', 'Reptincel', 'Dracaufeu-ex'), lignee('Carapuce', 'Carabaffe', 'Tortank-ex')] }],
+  'sv08.5': [
+    { nom: 'God pack', sur: 4000, quoi: 'Évoli et ses huit évolutions en SAR', tirages: [[place(1, et(COMMUNE, nommee('Évoli')), [], true), promises(9, et(SAR, evoli), 3)]] },
+    { nom: 'Demi-god pack', sur: 1500, quoi: 'trois SAR, dont une d’Évoli ou d’une de ses évolutions', tirages: [[...base(4, 3), promises(2, et(SAR, sauf(evoli)), 3), promises(1, et(SAR, evoli), 3)]] },
+  ],
+  'sv10.5b': NOIR_ET_BLANC, 'sv10.5w': NOIR_ET_BLANC,
+  'me02.5': [{ nom: 'God pack', sur: 2400, compte: '8 trouvés en 19 214 boosters', quoi: 'trois MAR et sept SAR', tirages: [[promises(3, MAR, 3), promises(7, SAR, 3)]] }],
+}));
+/** Le plus rare qu'on peut trouver dans cette série, ou null. */
+export const dieuDe = (id) => DIEUX.get(id)?.[0].nom ?? null;
+
+/**
+ * Les places d'un booster de cette série, avec les cartes possibles pour chacune, ou null si on ne sait pas le remplir.
+ * `dieux` : ses God packs, [{ nom, quoi, compte, chance, sur, places }] ; `chance` d'en avoir un de ce nom, et un `sur` combien a justement ces places.
+ */
 export function booster(id, cartes) {
   const recette = PARTICULIERES[id] ?? EPOQUES.find(([re]) => re.test(id))?.[1];
   if (!recette) return null;
   const jouables = cartes.filter((c) => !/^(sve|mee)$/.test(c.setId)); // l'énergie de base n'est pas comptée
-  const places = recette(jouables, id).map((p) => {
-    const ordinaires = jouables.filter(p.sinon);
-    const chances = p.chances.map(([sur, test, eclat]) => ({ sur, eclat, cartes: jouables.filter(test) })).filter((x) => x.cartes.length);
-    return { n: p.n, reverse: p.reverse, sinon: ordinaires.length ? ordinaires : jouables.filter(HOLO), chances }; // La Voie du Maître et Pokémon GO n'ont que des rares holo
-  });
-  return places.every((p) => p.sinon.length) ? places : null;
+  const remplir = (places) => places.map((p) => ({ n: p.n, reverse: p.reverse, sinon: jouables.filter(p.sinon), chances: p.chances.map(([sur, test, eclat]) => ({ sur, eclat, cartes: jouables.filter(test) })).filter((x) => x.cartes.length) }));
+  const complet = (places) => places.every((p) => p.sinon.length);
+  const places = remplir(recette(jouables, id));
+  for (const p of places) if (!p.sinon.length) p.sinon = jouables.filter(HOLO); // La Voie du Maître et Pokémon GO n'ont que des rares holo
+  if (!complet(places)) return null;
+  const dieux = (DIEUX.get(id) ?? []).flatMap(({ tirages, sur, ...d }) => tirages.map((t) => ({ ...d, chance: 1 / sur, sur: sur * tirages.length, places: remplir(t) })));
+  return Object.assign(places, { dieux: dieux.filter((d) => complet(d.places)) });
+}
+
+/** Tout ce qu'un booster peut être, et à quelle fréquence : [[part, places], …], l'ordinaire puis ses God packs. */
+export function sortes(places) {
+  const rares = (places.dieux ?? []).map((d) => [1 / d.sur, d.places]);
+  return [[1 - rares.reduce((n, [part]) => n + part, 0), places], ...rares];
 }
 
 /** Séries dont on sait remplir un booster. */
 export const connue = (id) => Boolean(PARTICULIERES[id] ?? EPOQUES.some(([re]) => re.test(id)));
 
-/** Tire un booster : [{ carte, reverse, eclat, sur, source }], les plus belles en dernier. `hasard` rend un nombre entre 0 et 1. */
+/** Le God pack que donne le nombre `u`, entre 0 et 1, ou rien. */
+const miracle = (dieux, u) => dieux.find((d) => (u -= 1 / d.sur) < 0);
+
+/** Tire un booster : [{ carte, reverse, eclat, sur, source, dieu }], les plus belles en dernier. `dieu` : le God pack dont vient une belle carte, { nom, quoi, chance }. `hasard` rend un nombre entre 0 et 1. */
 export function tirer(places, hasard = Math.random) {
+  const sorte = places.dieux?.length ? miracle(places.dieux, hasard()) : null;
+  const dieu = sorte && { nom: sorte.nom, quoi: sorte.quoi, chance: sorte.chance }; // un nouveau à chaque booster : on sait où il commence
   const sorties = new Set();
   const une = (liste) => {
     const neuves = liste.filter((c) => !sorties.has(c.id)); // pas deux fois la même carte dans un booster
@@ -160,13 +201,16 @@ export function tirer(places, hasard = Math.random) {
     sorties.add(c.id);
     return c;
   };
-  const tirages = places.flatMap((p) => Array.from({ length: p.n }, () => {
-    let u = hasard();
-    for (const x of p.chances) {
-      if (u < 1 / x.sur) return { carte: une(x.cartes), reverse: false, eclat: x.eclat, sur: x.sur, source: x };
-      u -= 1 / x.sur;
-    }
-    return { carte: une(p.sinon), reverse: p.reverse, eclat: 0, sur: 1 };
-  }));
+  const tirages = (sorte?.places ?? places).flatMap((p) => {
+    const ici = Array.from({ length: p.n }, () => {
+      let u = hasard();
+      for (const x of p.chances) {
+        if (u < 1 / x.sur) return { carte: une(x.cartes), reverse: false, eclat: x.eclat, sur: x.sur, source: x, ...(dieu && { dieu }) };
+        u -= 1 / x.sur;
+      }
+      return { carte: une(p.sinon), reverse: p.reverse, eclat: 0, sur: 1 };
+    });
+    return dieu ? ici.sort((a, b) => (a.carte.price?.amount ?? 0) - (b.carte.price?.amount ?? 0)) : ici; // la plus chère se garde pour la fin
+  });
   return tirages.map((t, i) => ({ t, i })).sort((a, b) => a.t.eclat - b.t.eclat || a.i - b.i).map(({ t }) => t);
 }
