@@ -13,7 +13,7 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 :root[data-theme=clair] .simu .s-ambiance img { opacity: .3; }
 
 /* Haut de page */
-.simu .s-tete { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1rem; min-height: 4.6rem; max-width: 1500px; margin: 0 auto 1.4rem; }
+.simu .s-tete { display: grid; grid-template-columns: 1fr auto 1fr auto; align-items: center; gap: 1rem 1.8rem; min-height: 4.6rem; max-width: 1500px; margin: 0 auto 1.4rem; }
 .simu .s-tete a { text-decoration: none; }
 .simu .s-sortir { justify-self: start; display: flex; align-items: center; gap: .5rem; padding: .4rem 0; color: var(--discret); font-weight: 600; }
 .simu .s-sortir > :first-child { font-size: 1.7rem; line-height: .8; translate: 0 -.08em; }
@@ -23,7 +23,12 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 .simu .s-mot b { margin-left: .13em; padding: .15em .32em .21em .27em; border-radius: .22em; background: var(--accent); color: var(--sur-accent); font-weight: 900; transform: rotate(-4deg); transform-origin: 0 100%; transition: transform .2s ease-out; }
 .simu .s-mot:hover { color: var(--encre); }
 .simu .s-mot:hover b { transform: none; }
-.simu .s-nav { justify-self: end; display: flex; gap: 1.6rem; }
+/* Le portefeuille : ce qu'on a, et quand arrivent les 5 € suivants. */
+.simu .s-bourse { grid-row: 1; grid-column: 4; display: grid; justify-items: end; padding-left: 1.8rem; border-left: 1px solid var(--trait-fort); line-height: 1.25; color: var(--encre); }
+.simu .s-bourse strong { font: 780 1.35rem/1.15 var(--titre); letter-spacing: -.02em; white-space: nowrap; }
+.simu .s-bourse span { color: var(--discret); font-size: .8125rem; white-space: nowrap; }
+.simu .s-bourse:hover { color: var(--accent-texte); }
+.simu .s-nav { grid-row: 1; grid-column: 3; justify-self: end; display: flex; gap: 1.6rem; white-space: nowrap; }
 .simu .s-nav a { padding: .4rem 0; border-bottom: 3px solid transparent; color: var(--discret); font-weight: 600; }
 .simu .s-nav a:hover { color: var(--encre); }
 .simu .s-nav a[aria-current] { border-color: var(--accent); color: var(--encre); }
@@ -31,6 +36,7 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 /* Les rayons */
 .simu .s-accueil { display: grid; justify-items: center; gap: 1.3rem; margin: 1.2rem auto 2.6rem; text-align: center; }
 .simu .s-accueil h1 { font-size: clamp(1.7rem, 3.4vw, 2.9rem); letter-spacing: -.03em; }
+.simu .s-bienvenue { max-width: 34rem; font-size: 1.1rem; line-height: 1.5; text-wrap: balance; }
 .simu .s-outils { display: flex; justify-content: center; gap: .7rem; width: min(34rem, 100%); }
 .simu .s-chercher { flex: 1; min-width: 0; padding: .6rem 1rem; border: 1px solid var(--trait-fort); border-radius: 10px; background: var(--champ); }
 .simu .s-genres { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
@@ -62,6 +68,7 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 .simu .s-nom { font-weight: 600; line-height: 1.3; text-wrap: balance; }
 .simu .s-serie { color: var(--discret); font-size: .875rem; }
 .simu .s-prix { font-weight: 700; }
+.simu .s-cher { color: var(--discret); font-weight: 500; }
 .simu .s-attente { background: var(--petite, none) center / contain no-repeat, linear-gradient(100deg, var(--panneau), var(--haut) 45%, var(--panneau) 80%); }
 .simu img:not(.detouree).s-attente { aspect-ratio: .55; }
 .simu .s-uni { display: grid; place-items: center; height: 100%; aspect-ratio: .55; padding: 12%; border-radius: 4px; background: linear-gradient(100deg, var(--haut), var(--trait-fort) 45%, var(--haut) 80%); }
@@ -107,7 +114,9 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 .simu .s-lancer { display: flex; align-items: center; gap: 1.2rem; }
 .simu .s-ouvrir { flex: 1; padding: .85rem 1.4rem; border-radius: 12px; font-size: 1.1rem; font-weight: 700; }
 .simu .s-cout { font-weight: 700; font-size: 1.15rem; white-space: nowrap; }
-.simu .s-cout:empty { display: none; }
+.simu .s-aide { color: var(--discret); font-size: .9375rem; line-height: 1.45; }
+.simu .s-aide:empty { display: none; }
+.simu .s-ouvrir:disabled { opacity: 1; border-color: transparent; background: var(--haut); color: var(--encre); }
 .simu .s-lots { display: grid; gap: .8rem; margin: 0; padding: 0; list-style: none; }
 .simu .s-lots li { display: grid; grid-template-columns: 4.6rem 1fr; align-items: center; gap: 1rem; }
 .simu .s-lots li > :last-child { display: grid; line-height: 1.35; }
@@ -211,15 +220,70 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 .simu .s-reste summary { width: fit-content; margin-bottom: 1.2rem; font-weight: 600; cursor: pointer; }
 .simu .s-phrase { font-size: 1.25rem; line-height: 1.5; }
 
+/* Vendre et faire noter */
+.simu .s-ventes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .9rem 2rem; width: 100%; }
+.simu .s-ventes p { color: var(--discret); max-width: 32rem; }
+.simu .s-ventes .bouton { padding: .55rem 1rem; font-weight: 600; }
+.simu .s-seuil { display: flex; align-items: center; gap: .5rem; color: var(--discret); font-size: .9375rem; }
+.simu .s-sortie { opacity: .45; }
+.simu .s-grille li .s-gradee .visuel .visuel { box-shadow: none; }
+.simu .s-carte.s-gradee { display: grid; justify-items: center; }
+.simu .s-gradee .en-boitier { height: auto; width: 88%; aspect-ratio: .6; }
+.simu .s-plus { color: var(--hausse); }
+.simu .s-moins { color: var(--baisse); }
+.simu .s-fiche { width: min(58rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 0; border-radius: 18px; background: var(--panneau); color: var(--encre); overflow: auto; }
+.simu .s-fiche:focus { outline: none; }
+.simu .s-fiche::backdrop { background: #000a; backdrop-filter: blur(6px); }
+.simu .s-carnet { display: grid; grid-template-columns: minmax(0, 20rem) minmax(0, 1fr); gap: 2.2rem; padding: 2rem; align-items: start; }
+.simu .s-volet { display: grid; gap: .5rem; }
+.simu .s-volet .s-valeur { margin-top: .4rem; font-size: 2.4rem; }
+.simu .s-volet .s-boutons { margin-top: .6rem; }
+.simu .s-fermer { position: absolute; top: .7rem; right: .8rem; width: 2.6rem; height: 2.6rem; border: 0; border-radius: 50%; background: none; color: var(--discret); font-size: 1.7rem; line-height: 1; cursor: pointer; }
+.simu .s-fermer:hover { color: var(--encre); background: var(--haut); }
+.simu .s-gradation { margin-top: 1.3rem; padding-top: 1.3rem; border-top: 1px solid var(--trait); }
+.simu .s-gradation ul { display: grid; gap: .55rem; margin: .9rem 0 1.1rem; padding: 0; list-style: none; }
+.simu .s-gradation li { display: grid; grid-template-columns: 8.4rem 1fr 6rem 6rem; align-items: baseline; gap: .8rem; }
+.simu .s-gradation li > :nth-child(2) { color: var(--discret); font-size: .875rem; }
+.simu .s-gradation li > :nth-child(n + 3) { text-align: right; font-weight: 600; }
+.simu .s-gradation .bouton { padding: .7rem 1.3rem; border-radius: 12px; font-weight: 700; }
+.simu .s-retour { position: relative; display: grid; justify-items: center; gap: 1.2rem; padding: 2rem; overflow: hidden; }
+.simu .s-support { position: relative; isolation: isolate; display: grid; place-items: center; perspective: 1200px; --h: min(52vh, 30rem); }
+.simu .s-verdict { display: block; height: var(--h); aspect-ratio: .536; }
+.simu .s-verdict .en-boitier { display: block; width: 100%; height: 100%; }
+.simu .s-attend > * { visibility: hidden; }
+.simu .s-attend { border-radius: 3.8% / 2.3%; background: linear-gradient(160deg, #eef1f5, #b9c1cb 45%, #dde2e8); box-shadow: inset 0 0 0 .5rem #ffffff55, 0 1rem 2rem #0006; }
+.simu .s-dit { position: relative; display: grid; justify-items: center; gap: .5rem; min-height: 11.5rem; align-content: start; text-align: center; }
+.simu .s-dit h2 { font-size: 2.4rem; }
+.simu .s-dit .s-boutons { justify-content: center; margin-top: .7rem; }
+
+@media (max-width: 1240px) and (min-width: 701px) { .simu .s-tete { grid-template-columns: 1fr auto auto; row-gap: 0; } .simu .s-bourse { grid-column: 3; } .simu .s-nav { grid-row: 2; grid-column: 1 / -1; justify-self: center; } }
 @media (max-width: 1000px) { .simu .s-table { grid-template-columns: minmax(0, 1fr); } .simu .s-gauche { position: static; } .simu .s-panneau { width: min(34rem, 100%); margin: auto; } }
 @media (max-width: 700px) {
   .simu { --h: min(44vh, 112vw); }
-  .simu .s-tete { grid-template-columns: 1fr auto; gap: 0 1rem; min-height: 0; margin-bottom: 1rem; padding-top: calc(var(--haut-ecran, 0px) + .7rem); }
+  .simu .s-tete { grid-template-columns: auto 1fr auto; gap: 0 .9rem; min-height: 0; margin-bottom: 1rem; padding-top: calc(var(--haut-ecran, 0px) + .7rem); }
   .simu .s-mot { grid-row: 1; justify-self: start; font-size: 1.5rem; }
-  .simu .s-sortir { grid-row: 1; grid-column: 2; }
+  .simu .s-sortir { grid-row: 1; grid-column: 3; }
+  .simu .s-bourse { grid-column: 2; justify-self: end; padding: 0; border: 0; }
+  .simu .s-bourse strong { font-size: 1.15rem; }
+  .simu .s-bourse span { font-size: .75rem; }
   .simu .s-long { display: none; }
   .simu .s-court { display: inline; }
-  .simu .s-nav { grid-column: 1 / -1; justify-self: stretch; justify-content: space-between; margin-top: .5rem; }
+  .simu .s-nav { grid-row: 2; grid-column: 1 / -1; justify-self: stretch; justify-content: space-between; gap: .5rem; margin-top: .5rem; font-size: .9375rem; }
+  .simu .s-ventes .s-boutons .bouton { flex: 1 1 100%; }
+  .simu .s-seuil { flex: 1 1 100%; }
+  .simu .s-fiche { width: 100vw; max-width: none; max-height: 88dvh; margin: auto 0 0; border-radius: 18px 18px 0 0; }
+  .simu .s-carnet { grid-template-columns: minmax(0, 1fr); gap: 1.1rem; padding: 1.2rem 1.1rem calc(var(--bas-ecran, 0px) + 1.2rem); }
+  .simu .s-carnet > .s-carte { width: min(46vw, 12rem); margin: auto; }
+  .simu .s-volet { text-align: center; }
+  .simu .s-gradation ul { text-align: left; }
+  .simu .s-gradation li { grid-template-columns: 1fr auto; gap: 0 .7rem; }
+  .simu .s-gradation li > :first-child { grid-row: 1; grid-column: 1; }
+  .simu .s-gradation li > :nth-child(2) { grid-row: 2; grid-column: 1; }
+  .simu .s-gradation li > :nth-child(3) { grid-row: 1; grid-column: 2; }
+  .simu .s-gradation li > :nth-child(4) { grid-row: 2; grid-column: 2; font-size: .875rem; }
+  .simu .s-gradation .bouton { width: 100%; }
+  .simu .s-retour { padding: 1.4rem 1.1rem calc(var(--bas-ecran, 0px) + 1.4rem); }
+  .simu .s-support { --h: 44vh; }
   .simu .s-accueil { gap: 1rem; margin: .8rem auto 1.8rem; }
   .simu .s-genres { justify-self: stretch; }
   .simu .s-planche { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 1.5rem; }
@@ -242,7 +306,7 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
   .simu .s-logo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* le booster le dit déjà */
   .simu .s-cartes { --h: min(54vh, 118vw); }
   .simu .s-panneau { gap: 1.2rem; }
-  .simu .s-action { position: sticky; bottom: 0; z-index: 2; margin: 0 -1rem; padding: .8rem 1rem calc(var(--bas-ecran, 0px) + .8rem); background: color-mix(in srgb, var(--fond) 95%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); order: 9; }
+  .simu .s-action { position: sticky; bottom: 0; z-index: 2; margin: 0 -1rem; padding: .8rem 1rem calc(var(--bas-ecran, 0px) + .8rem); background: var(--fond); order: 9; }
   .simu .s-illustrations button { height: 3.4rem; }
   .simu .s-visees { gap: .5rem; }
   .simu .s-boutons { width: 100%; }

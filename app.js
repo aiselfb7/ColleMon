@@ -3040,7 +3040,7 @@ const VOLETS = {
 };
 let jumelle = {}; // série ouverte : la même, côté cartes ou items scellés
 let dehors = '#/series'; // dernière page vue hors du simulateur : on y revient en le quittant
-const pageSimulateur = creerSimulateur({ h, api, choix, euros, pluriel, logo, image, numero, agrandir, imageOu, imageArticle, detourer, adresse, sortie: () => dehors });
+const pageSimulateur = creerSimulateur({ h, api, choix, euros, pluriel, logo, image, numero, agrandir, imageOu, imageArticle, detourer, adresse, sortie: () => dehors, annoncer, visuel });
 const PARENTE = { '': 'series', serie: 'series', scelle: 'scelles', ouvrir: 'ouverts', photo: 'collection' };
 
 /** Marque l'onglet ouvert, qui rouvrira la même page, et renvoie le choix à poser en haut de page. */

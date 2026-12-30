@@ -1,4 +1,5 @@
-// Ouverture de boosters et de coffrets pour de faux. Un endroit à part : rien ici ne touche à la collection, le total reste dans ce navigateur.
+// Ouverture de boosters et de coffrets pour de faux, payés avec les euros du jeu. Un endroit à part : rien ici ne touche à la collection.
+// Le portefeuille et les cartes gardées sont tenus par serveur/jeu.js ; le palmarès des tirages reste dans ce navigateur.
 import { rarete } from './raretes.js';
 import { booster, tirer } from './tirage.js';
 
@@ -7,6 +8,7 @@ const VIDE = { boosters: 0, items: 0, chiffres: 0, depense: 0, valeur: 0, valeur
 const QUANTITES = [1, 10, 36, 100];
 const GARDEES = 24; // plus beaux tirages gardés
 const MONTREES = 20; // au plus, cartes dévoilées une à une quand on ouvre beaucoup de boosters
+const HEURE = 3_600_000;
 const calme = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const valeurDe = (tirages) => tirages.reduce((n, t) => n + (t.carte.price?.amount ?? 0), 0);
 
@@ -80,6 +82,41 @@ export function repartir(sets, boosters, hasard = Math.random) {
   return liste;
 }
 
+/** Ce qu'il y a dans le portefeuille, en euros : les mouvements, et les 5 € de chaque heure écoulée. */
+export const soldeDe = (c, maintenant) => (c.cents + c.hourly * Math.max(0, Math.floor((maintenant - c.since) / HEURE))) / 100;
+
+/** Temps avant d'avoir gagné `manque` euros de plus, en minutes. */
+export function attente(c, maintenant, manque = .01) {
+  const heures = Math.ceil(manque * 100 / c.hourly);
+  return Math.max(1, Math.ceil((HEURE * heures - (maintenant - c.since) % HEURE) / 60_000));
+}
+export function duree(minutes) {
+  if (minutes < 60) return `${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  if (h >= 48) return `${Math.round(h / 24)} jours`;
+  return h < 10 && minutes % 60 ? `${h} h ${String(minutes % 60).padStart(2, '0')}` : `${h} h`;
+}
+
+const REIMPRESSION = .5;
+/** Ce qu'une carte sortie d'un booster rapporte si on la vend : comme serveur/jeu.js. */
+export const reprise = (t) => (t.kind === 'promo' ? REIMPRESSION : Math.max(.02, t.carte.price?.amount ?? 0));
+/** Les cartes d'un tirage, réunies pour l'envoi : [[carte, genre, combien], …]. */
+export function aRanger(tirages) {
+  const lots = new Map();
+  for (const t of tirages) {
+    if (!t.carte.id) continue; // une promo que le catalogue ne connaît pas
+    const kind = genreDe(t);
+    const cle = `${t.carte.id}|${kind}`;
+    const lot = lots.get(cle);
+    if (lot) lot[2]++; else lots.set(cle, [t.carte.id, kind, 1]);
+  }
+  return [...lots.values()];
+}
+const genreDe = (t) => (t.promo && t.carte.reprint ? 'promo' : t.reverse ? 'reverse' : '');
+
+/** « 1 chance sur 3 » */
+export const chanceSur = (p) => `1 chance sur ${(1 / p).toLocaleString('fr-FR', { maximumFractionDigits: p > .4 ? 1 : 0 })}`;
+
 export function pourcent(p) {
   if (p > .995) return p > .99999 ? '100 %' : '> 99 %';
   if (p < .0005) return '< 0,1 %';
@@ -92,13 +129,59 @@ const nomRarete = (cle) => (cle === 'Sans Rareté' ? 'Réimpression' : rarete(cl
 const nomsRaretes = (raretes) => raretes.slice(0, 2).map(nomRarete).join(' ou ');
 const sansAccent = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, numero, agrandir, imageOu, imageArticle, detourer, adresse, sortie }) {
+export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, numero, agrandir, imageOu, imageArticle, detourer, adresse, sortie, annoncer, visuel }) {
   const animer = (el, etapes, reglages) => (calme() ? Promise.resolve() : el.animate(etapes, { fill: 'both', easing: 'cubic-bezier(.2,.7,.2,1)', ...reglages }).finished.catch(() => {}));
   const symbole = (cle) => { const r = rarete(cle); return h('span', { class: 'symbole-carte', title: r.nom }, r.symbole()); };
   const lien = (...parties) => `#/simulateur/${parties.map(encodeURIComponent).join('/')}`;
   const connus = new Map(); // séries déjà lues : { serie, places }
   let combien = 1; // gardé d'un booster à l'autre
   let genre = 'etb';
+
+  // --- Le portefeuille -----------------------------------------------------------
+
+  let compte = null;
+  const solde = () => soldeDe(compte, Date.now());
+  const bourse = h('a', { class: 's-bourse', href: lien('cartes') }, h('strong', { class: 'nombre' }), h('span', { class: 'nombre' }));
+  let affiche = null; // dernier solde montré : il monte ou descend sous les yeux
+  function montrerBourse() {
+    if (!compte) return;
+    const s = solde();
+    bourse.firstChild.textContent = euros(s);
+    bourse.lastChild.textContent = `+${compte.hourly / 100} € dans ${duree(attente(compte, Date.now()))}`;
+    bourse.setAttribute('aria-label', `${euros(s)} dans ton portefeuille. Mes cartes`);
+    if (affiche !== null && Math.abs(s - affiche) > .005) animer(bourse.firstChild, [{ transform: 'none', color: s > affiche ? 'var(--hausse)' : 'var(--baisse)' }, { transform: 'scale(1.12)', offset: .25 }, { transform: 'none' }], { duration: 700, fill: 'none' });
+    affiche = s;
+  }
+  function noter(c) { if (c) compte = c; montrerBourse(); }
+  setInterval(() => { if (bourse.isConnected) { montrerBourse(); bourse.dispatchEvent(new Event('solde')); } }, 15_000);
+  /** Relit le compte. En revenant après une absence, dit ce qui a été gagné entre-temps. */
+  async function ouvrirCompte() {
+    const premier = !compte;
+    noter(await api('GET', '/api/simulateur/compte'));
+    const heures = Math.max(0, Math.floor((Date.now() - compte.since) / HEURE));
+    if (premier) {
+      try {
+        const [depuis, vues] = (localStorage.getItem('simulateur-heures') ?? '').split(' ').map(Number);
+        if (depuis === compte.since && heures > vues) annoncer(`+${(heures - vues) * compte.hourly / 100} € depuis ta dernière visite.`);
+      } catch { /* navigation privée */ }
+    }
+    try { localStorage.setItem('simulateur-heures', `${compte.since} ${heures}`); } catch { /* navigation privée */ }
+  }
+  /** Un bouton qui engage : il demande d'appuyer une seconde fois. */
+  function deuxFois(classe, texte, confirmer, faire) {
+    let sur = false;
+    const b = h('button', { type: 'button', class: classe, onclick: async () => {
+      if (!sur) { sur = true; b.textContent = confirmer; setTimeout(() => { if (b.isConnected && sur) { sur = false; b.textContent = texte; } }, 5000); return; }
+      b.disabled = true;
+      try { await faire(); } catch (e) { annoncer(e.message); sur = false; b.disabled = false; b.textContent = texte; }
+    } }, texte);
+    return b;
+  }
+  async function vendre(demande) {
+    const r = await api('POST', '/api/simulateur/vendre', demande);
+    noter(r.account);
+    return r;
+  }
 
   async function lire(id) {
     if (!connus.has(id)) { const s = await api('GET', `/api/simulateur/boosters/${encodeURIComponent(id)}`); connus.set(id, { serie: s, places: booster(s.id, s.cards) }); }
@@ -114,15 +197,18 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
     return img;
   }
 
-  /** L'endroit : son propre haut de page, et la lumière de ce qu'on ouvre. */
+  /** L'endroit : son propre haut de page avec le portefeuille, et la lumière de ce qu'on ouvre. */
   function lieu(ici, contenu, lumiere) {
+    affiche = null;
+    montrerBourse();
     const onglet = (page, nom, href) => h('a', { href, 'aria-current': ici === page ? 'page' : null }, nom);
     return [h('div', { class: 'simu' },
       lumiere && h('div', { class: 's-ambiance', 'aria-hidden': 'true' }, imageOu([...lumiere], { loading: 'eager' }, (i) => i.remove())),
       h('header', { class: 's-tete' },
         h('a', { class: 's-sortir', href: sortie(), title: 'Quitter le simulateur' }, h('span', { 'aria-hidden': 'true' }, '‹'), h('span', { class: 's-long' }, 'Retour à ColleMon'), h('span', { class: 's-court' }, 'ColleMon')),
         h('a', { class: 's-mot', href: '#/simulateur', 'aria-label': 'Simulateur' }, 'Simu', h('b', {}, 'lateur')),
-        h('nav', { class: 's-nav', 'aria-label': 'Simulateur' }, onglet('boosters', 'Boosters', '#/simulateur'), onglet('coffrets', 'Coffrets', lien('coffrets')), onglet('tirages', 'Mes tirages', lien('tirages')))),
+        bourse,
+        h('nav', { class: 's-nav', 'aria-label': 'Simulateur' }, onglet('boosters', 'Boosters', '#/simulateur'), onglet('coffrets', 'Coffrets', lien('coffrets')), onglet('cartes', 'Mes cartes', lien('cartes')), onglet('tirages', 'Mes tirages', lien('tirages')))),
       contenu)];
   }
 
@@ -131,7 +217,7 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
   const tuile = (href, nom, precision, cherche, objet, dessous) => h('a', { class: 's-produit', href, 'data-nom': sansAccent(cherche) }, h('span', { class: 's-objet' }, objet), h('span', { class: 's-etiquette' }, h('span', { class: 's-nom' }, nom), precision && h('span', { class: 's-serie' }, precision), dessous));
   /** Un display ou un ETB se reconnaît à sa série ; un coffret, à son nom. */
   const nommer = (i, s) => (/^divers/.test(s.id) ? [i.name, null] : /coffret|tin/.test(i.group) ? [i.name, s.name] : [s.name, i.name.replace('Coffret Dresseur d’Élite', 'ETB').replace(/^ETB$/, '')]);
-  const prixDe = (p) => p && h('span', { class: 's-prix nombre' }, euros(p.amount));
+  const prixDe = (p) => p && h('span', { class: `s-prix nombre${p.amount > solde() ? ' s-cher' : ''}` }, euros(p.amount));
 
   /** Une page de rayons : un titre, des outils, et la recherche qui filtre ce qui est affiché. */
   function rayons(titre, invite, outils) {
@@ -143,8 +229,8 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
       vide.hidden = [...zone.children].some((r) => !r.hidden);
     };
     const champ = h('input', { type: 'search', class: 's-chercher', placeholder: invite, 'aria-label': invite, autocomplete: 'off', oninput: filtrer });
-    const hasard = h('button', { type: 'button', class: 'bouton', onclick: () => { const t = [...zone.querySelectorAll('.s-produit:not([hidden])')].filter((x) => !x.parentElement.parentElement.hidden); if (t.length) location.hash = t[Math.floor(Math.random() * t.length)].hash; } }, 'Au hasard');
-    return { zone, filtrer, el: [h('div', { class: 's-accueil' }, h('h1', {}, titre), h('div', { class: 's-outils' }, champ, hasard), outils), vide, zone] };
+    const hasard = h('button', { type: 'button', class: 'bouton', onclick: () => { const t = [...zone.querySelectorAll('.s-produit:not([hidden])')].filter((x) => !x.parentElement.parentElement.hidden); const abordables = t.filter((x) => !x.querySelector('.s-cher')); const choisis = abordables.length ? abordables : t; if (choisis.length) location.hash = choisis[Math.floor(Math.random() * choisis.length)].hash; } }, 'Au hasard');
+    return { zone, filtrer, el: [h('div', { class: 's-accueil' }, h('h1', {}, titre), !compte.boosters && h('p', { class: 's-bienvenue' }, `Tu démarres avec ${compte.start / 100} € pour de faux, et tu gagnes ${compte.hourly / 100} € toutes les heures, même quand ColleMon est fermé.`), h('div', { class: 's-outils' }, champ, hasard), outils), vide, zone] };
   }
   const rayon = (nom, tuiles) => h('section', { class: 's-rayon' }, h('h2', {}, nom), h('div', { class: 's-planche' }, tuiles));
   const pasEncore = () => h('p', { class: 's-rien' }, 'La liste n’est pas encore là. Elle se télécharge à l’ouverture de ColleMon, avec une connexion à Internet.');
@@ -153,7 +239,7 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
     const eres = await api('GET', '/api/simulateur');
     if (!eres.length) return lieu('boosters', pasEncore());
     const page = rayons('Quel booster on ouvre ?', 'Chercher une série');
-    page.zone.append(...eres.map((e) => rayon(e.name, e.sets.map((s) => tuile(lien('booster', s.id), s.name, null, `${s.name} ${e.name}`, photo(s.art, s, 'photo'), prixDe(s.price))))));
+    page.zone.append(...eres.map((e) => rayon(e.name, e.sets.map((s) => tuile(lien('booster', s.id), s.name, null, `${s.name} ${e.name}`, photo(s.art, s, 'photo'), prixDe(s.cost))))));
     return lieu('boosters', page.el, eres[0].sets[0].art?.photo);
   }
 
@@ -164,7 +250,7 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
     if (!genres.some(([g]) => g === genre)) [[genre]] = genres;
     const remplir = () => {
       page.zone.replaceChildren(...series.map((e) => [e.name, e.sets.flatMap((s) => s.items.filter((i) => i.group === genre).map((i) => tuile(lien('coffret', i.id), ...nommer(i, s), `${i.name} ${i.group} ${s.name} ${e.name}`,
-        imageArticle(i, s), [h('span', { class: 's-serie' }, pluriel(i.count, 'booster')), prixDe(i.price)])))]).filter(([, t]) => t.length).map(([nom, t]) => rayon(nom, t)));
+        imageArticle(i, s), [h('span', { class: 's-serie' }, pluriel(i.count, 'booster')), prixDe(i.cost)])))]).filter(([, t]) => t.length).map(([nom, t]) => rayon(nom, t)));
       page.zone.classList.toggle('s-larges', genre !== 'blister');
       page.filtrer();
     };
@@ -190,17 +276,125 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
     return lieu('tirages', zone);
   }
 
-  function carteTiree(t) {
+  function carteTiree(t, toucher = agrandir) {
     const c = t.carte;
-    return h('li', { 'data-eclat': t.eclat }, h('button', { type: 'button', class: 's-carte', disabled: !c.id, 'aria-label': `Agrandir ${c.name}`, onclick: () => agrandir(c) }, image(c, 'high'), t.reverse && h('span', { class: 's-reflet s-fixe' }), t.n > 1 && h('span', { class: 's-fois nombre' }, `${t.n}`)),
+    return h('li', { 'data-eclat': t.eclat }, h('button', { type: 'button', class: 's-carte', disabled: !c.id, 'aria-label': `Agrandir ${c.name}`, onclick: () => toucher(c) }, image(c, 'high'), t.reverse && h('span', { class: 's-reflet s-fixe' }), t.n > 1 && h('span', { class: 's-fois nombre' }, `${t.n}`)),
       h('span', { class: 's-nom' }, c.name), h('span', { class: 's-prix nombre' }, c.price ? euros(c.price.amount) : 'Pas de prix'),
       h('span', { class: 's-serie' }, c.rarity && symbole(c.rarity), t.promo ? 'Carte promo' : c.number ? `${numero(c)}${t.reverse ? ' reverse' : ''}` : ''));
+  }
+
+  // --- Mes cartes : le marché et la gradation --------------------------------------
+
+  let seuil = 1;
+  let vue = 'toutes';
+  async function pageCartes() {
+    let { cards } = await api('GET', '/api/simulateur/cartes');
+    let montrees = 60;
+    const zone = h('div', { class: 's-tirages' });
+    const relire = async () => { ({ cards } = await api('GET', '/api/simulateur/cartes')); remplir(); };
+    const total = (l, f = (c) => c.qty) => l.reduce((n, c) => n + Math.round(c.value * 100) * f(c), 0) / 100;
+    const enLot = (demande) => async () => { const r = await vendre(demande); annoncer(`${pluriel(r.count, 'carte')} vendue${r.count > 1 ? 's' : ''} : +${euros(r.gained)}.`); await relire(); };
+    const recommencer = () => deuxFois('lien petit', 'Recommencer à zéro', 'Appuie encore : retour à 100 €, sans aucune carte', async () => { noter(await api('DELETE', '/api/simulateur/compte')); await relire(); });
+    function remplir() {
+      const n = cards.reduce((x, c) => x + c.qty, 0);
+      if (!n) {
+        zone.replaceChildren(h('h1', {}, 'Mes cartes'), h('p', {}, 'Les cartes de tes boosters arrivent ici. Tu peux les vendre pour en ouvrir d’autres, ou les envoyer chez PSA.'), h('a', { class: 'bouton fort', href: '#/simulateur' }, 'Choisir un booster'), ...(compte.boosters ? [recommencer()] : []));
+        return;
+      }
+      const gradees = cards.filter((c) => c.grade);
+      if (!gradees.length) vue = 'toutes';
+      const liste = vue === 'gradees' ? gradees : cards;
+      const doubles = cards.filter((c) => !c.grade && c.qty > 1);
+      const petites = cards.filter((c) => !c.grade && c.value < seuil);
+      zone.replaceChildren(...[h('h1', {}, 'Mes cartes'),
+        h('p', { class: 's-phrase nombre' }, `${pluriel(n, 'carte')}, `, h('strong', {}, euros(total(cards))), ' au prix du jour. Les prix suivent ceux du vrai marché.'),
+        h('div', { class: 's-ventes' }, h('div', { class: 's-boutons' },
+          doubles.length > 0 && deuxFois('bouton', `Vendre les doubles, +${euros(total(doubles, (c) => c.qty - 1))}`, 'Appuie encore pour vendre les doubles', enLot({ lot: 'doubles' })),
+          petites.length > 0 && deuxFois('bouton', `Vendre les moins de ${seuil} €, +${euros(total(petites))}`, 'Appuie encore pour les vendre', enLot({ lot: 'petites', under: seuil })),
+          h('label', { class: 's-seuil' }, 'Petites cartes : moins de ', h('select', { onchange: (e) => { seuil = Number(e.target.value); remplir(); } }, [1, 2, 5, 10].map((x) => h('option', { value: x, selected: x === seuil }, `${x} €`)))))),
+        gradees.length > 0 && h('div', { class: 's-genres' }, choix([['toutes', 'Toutes'], ['gradees', `Gradées (${gradees.reduce((x, c) => x + c.qty, 0)})`]], vue, (v) => { vue = v; montrees = 60; remplir(); })),
+        h('ul', { class: 's-grille' }, liste.slice(0, montrees).map((c) => h('li', { 'data-eclat': c.grade === '10' ? 3 : 0 },
+          h('button', { type: 'button', class: `s-carte${c.grade ? ' s-gradee' : ''}`, 'aria-label': `${c.name}${c.grade ? `, PSA ${c.grade}` : ''}, ${euros(c.value)}`, onclick: () => fiche(c, () => relire().catch((e) => annoncer(e.message))) }, c.grade ? enBoitier(c) : image(c, 'high'), c.kind === 'reverse' && !c.grade && h('span', { class: 's-reflet s-fixe' }), c.qty > 1 && h('span', { class: 's-fois nombre' }, String(c.qty))),
+          h('span', { class: 's-nom' }, c.name), h('span', { class: 's-prix nombre' }, euros(c.value)),
+          h('span', { class: 's-serie' }, c.rarity && symbole(c.rarity), `${c.grade ? `PSA ${c.grade}` : numero(c)}${c.kind === 'reverse' ? ' reverse' : c.kind === 'promo' ? ', promo' : ''}`)))),
+        liste.length > montrees && h('button', { type: 'button', class: 'bouton', onclick: () => { montrees += 120; remplir(); } }, `Voir plus (${liste.length - montrees})`),
+        recommencer()].filter(Boolean));
+    }
+    remplir();
+    return lieu('cartes', zone, cards[0]?.image ? [adresse(cards[0].image, 'low')] : null);
+  }
+  const enBoitier = (c, taille = 'high') => visuel({ ...c, graded: true, grader: 'PSA', itemId: `jeu-${c.kind}`, cardId: c.id }, taille);
+
+  /** Une de mes cartes du jeu : la vendre, ou l'envoyer chez PSA. `change` reçoit { vendues } ou { note }. */
+  async function fiche(c, change) {
+    let d;
+    try { d = await api('GET', `/api/simulateur/cartes/${encodeURIComponent(c.id)}`); } catch (e) { annoncer(e.message); return; }
+    const fenetre = h('dialog', { class: 's-fiche', tabindex: -1, 'aria-label': c.name });
+    fenetre.addEventListener('click', (e) => { if (e.target === fenetre) fenetre.close(); });
+    fenetre.addEventListener('close', () => fenetre.remove());
+    const fermer = h('button', { type: 'button', class: 's-fermer', 'aria-label': 'Fermer', onclick: () => fenetre.close() }, '×');
+    const r = d.stock.find((x) => x.kind === c.kind && x.grade === c.grade);
+    if (!r) { annoncer('Tu n’as plus cette carte.'); return; }
+
+    const bouton = (texte, fort, faire) => { const b = h('button', { type: 'button', class: `bouton${fort ? ' fort' : ''}`, onclick: async () => { b.disabled = true; try { await faire(); } catch (e) { annoncer(e.message); b.disabled = false; } } }, texte); return b; };
+    const ceder = (qui, n) => async () => { const v = await vendre({ cards: [[qui.id, qui.kind, qui.grade, n]] }); fenetre.close(); annoncer(`${qui.name} : +${euros(v.gained)}.`); return change({ vendues: n }); };
+    const infos = (qui) => [h('h2', {}, qui.name), h('p', { class: 's-serie' }, `${qui.setName}, ${numero(qui)}${qui.kind === 'reverse' ? ' reverse' : qui.kind === 'promo' ? ', promo' : ''}`)];
+
+    function voletPsa() {
+      const manque = d.fee - solde();
+      const lignes = [...d.odds.slice(0, 3), { ...d.odds[3], p: d.odds[3].p + d.odds[4].p, moins: true }];
+      const envoyer = bouton(manque > .004 ? `Il te manque ${euros(manque)}` : `Envoyer chez PSA, ${euros(d.fee)}`, false, async () => {
+        const v = await api('POST', '/api/simulateur/gradation', { id: c.id, kind: c.kind });
+        await reveler(v);
+      });
+      envoyer.disabled = manque > .004;
+      return h('section', { class: 's-gradation' }, h('h3', {}, 'La faire noter par PSA'),
+        h('ul', {}, lignes.map((o) => { const ecart = o.value - r.value; return h('li', {}, h('strong', {}, `PSA ${o.grade}${o.moins ? ' ou moins' : ''}`), h('span', { class: 'nombre' }, chanceSur(o.p)), h('span', { class: 'nombre' }, euros(o.value)), h('span', { class: `nombre ${ecart >= 0 ? 's-plus' : 's-moins'}` }, `${ecart >= 0 ? '+' : '−'}${euros(Math.abs(ecart))}`)); })),
+        envoyer);
+    }
+
+    /** Le colis revient : le boîtier est retourné, puis montre sa note. */
+    async function reveler(v) {
+      noter(v.account);
+      const notee = { ...r, grade: v.grade, value: v.value, qty: 1 };
+      const eclat = { 10: 3, 9: 2, 8: 1 }[v.grade] ?? 0;
+      const boite = h('span', { class: 's-verdict s-attend' }, enBoitier(notee, 'zoom'));
+      const texte = h('div', { class: 's-dit', role: 'status' }, h('p', { class: 's-phrase' }, 'PSA examine ta carte…'));
+      const scene = h('div', { class: 's-retour' }, h('div', { class: 's-support' }, h('span', { class: 's-halo' }), boite), texte);
+      fenetre.replaceChildren(scene);
+      fenetre.scrollTop = 0;
+      if (!calme()) {
+        await animer(boite, [{ transform: 'rotateY(180deg) scale(.8)', opacity: 0 }, { transform: 'rotateY(180deg)', opacity: 1, offset: .25 }, { transform: 'rotateY(180deg) rotate(-1.5deg)', offset: .5 }, { transform: 'rotateY(180deg) rotate(1.5deg)', offset: .75 }, { transform: 'rotateY(180deg)' }], { duration: 1500, easing: 'ease-in-out' });
+        if (fenetre.isConnected) await animer(boite, [{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(90deg) scale(1.06)' }], { duration: 220, easing: 'ease-in' });
+      }
+      boite.classList.remove('s-attend');
+      scene.dataset.eclat = eclat;
+      scene.classList.add('s-devoilee');
+      animer(boite, [{ transform: 'rotateY(90deg) scale(1.06)' }, { transform: 'none' }], { duration: 450, easing: 'cubic-bezier(.2,1.2,.4,1)' });
+      const ecart = v.value - v.before;
+      const garder = h('button', { type: 'button', class: 'bouton', onclick: () => fenetre.close() }, 'La garder');
+      texte.replaceChildren(h('h2', {}, `PSA ${v.grade}`), h('p', { class: 's-phrase nombre' }, `Elle valait ${euros(v.before)}, elle en vaut `, h('strong', { class: ecart >= 0 ? 's-plus' : 's-moins' }, euros(v.value)), '.'),
+        h('p', { class: 's-serie nombre' }, `Avec les ${euros(v.fee)} de frais, tu ${ecart - v.fee >= 0 ? 'gagnes' : 'perds'} ${euros(Math.abs(ecart - v.fee))}.`),
+        h('div', { class: 's-boutons' }, bouton(`La vendre, +${euros(v.value)}`, true, async () => { const x = await vendre({ cards: [[r.id, r.kind, v.grade, 1]] }); fenetre.close(); annoncer(`${r.name} PSA ${v.grade} : +${euros(x.gained)}.`); change({ vendues: 0 }); }), garder));
+      fenetre.append(fermer);
+      change({ note: v.grade });
+      garder.focus({ preventScroll: true });
+    }
+
+    fenetre.replaceChildren(h('div', { class: 's-carnet' },
+      h('button', { type: 'button', class: `s-carte${r.grade ? ' s-gradee' : ''}`, 'aria-label': 'Voir en grand', onclick: () => agrandir(d) }, r.grade ? enBoitier(r, 'zoom') : image(r, 'high'), r.kind === 'reverse' && !r.grade && h('span', { class: 's-reflet s-fixe' })),
+      h('div', { class: 's-volet' }, infos(r), h('p', { class: 's-valeur nombre' }, euros(r.value)), h('p', { class: 's-serie' }, [r.grade && `PSA ${r.grade}`, r.qty > 1 && `Tu en as ${r.qty}`, r.kind === 'promo' && 'Réimpression, sans vrai prix connu'].filter(Boolean).join('. ')),
+        h('div', { class: 's-boutons' }, bouton(`Vendre, +${euros(r.value)}`, true, ceder(r, 1)), r.qty > 1 && bouton(`Vendre les ${r.qty}, +${euros(Math.round(r.value * 100) * r.qty / 100)}`, false, ceder(r, r.qty))),
+        !r.grade && r.kind !== 'promo' && voletPsa())), fermer);
+    document.querySelector('.simu').append(fenetre);
+    fenetre.showModal();
+    fenetre.focus();
   }
 
   // --- L'ouverture ---------------------------------------------------------------
 
   /**
-   * Un booster ou un article à ouvrir. `quoi` : { titre, serie, prix, boosters() → [{ serie, places, art }], lot() → [[places, combien]], article }.
+   * Un booster ou un article à ouvrir. `quoi` : { titre, serie, cout(), prix, demande(), boosters() → [{ serie, places, art }], lot() → [[places, combien]], article }.
    * Trois temps : l'emballage fermé, les cartes, le résultat. Un article passe par l'étal, où ses boosters attendent d'être ouverts.
    */
   function ouverture(quoi) {
@@ -231,10 +425,17 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
       const moi = ++tour;
       preparer();
       const scene = h('div', { class: 's-scene' });
-      const partir = () => {
+      /** Paie, puis range les cartes : elles sont à moi même si je quitte avant la fin. */
+      const partir = async () => {
+        const manque = quoi.cout() - solde();
+        if (manque > .004) { annoncer(`Il te manque ${euros(manque)}.`); return false; }
+        try {
+          noter(await api('POST', '/api/simulateur/ouvrir', { ...quoi.demande(), cards: aRanger([...promos, ...prets.flatMap((b) => b.tirage)]) }));
+        } catch (e) { annoncer(e.message); await ouvrirCompte().catch(() => {}); chiffrer(); return false; }
         garderTotal(ajouterAuTotal(lireTotal(), prets.map((b) => b.tirage), quoi.cout(), article ? promos : null));
         panneau.inert = true;
         table.classList.add('s-partie');
+        return true;
       };
       const suite = () => { if (moi === tour) { if (article) etal(); else cartes(prets, resume); } };
       const objet = article ? boite(partir, suite) : paquet(prets, partir, suite);
@@ -242,17 +443,26 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
       poser();
       const bouton = h('button', { type: 'button', class: 'bouton fort s-ouvrir', onclick: () => objet.ouvrir() });
       const cout = h('p', { class: 's-cout nombre' });
+      const aide = h('p', { class: 's-aide' });
       const chances = h('section', { class: 's-chances', 'aria-live': 'off' });
       const chiffrer = () => {
         const n = prets.length;
         const c = quoi.cout();
-        bouton.textContent = article ? 'Ouvrir' : n > 1 ? `Ouvrir ${n} boosters` : 'Ouvrir le booster';
-        cout.textContent = c ? euros(c) : '';
+        const manque = c - solde();
+        bouton.disabled = manque > .004;
+        bouton.textContent = bouton.disabled ? `Il te manque ${euros(manque)}` : article ? 'Ouvrir' : n > 1 ? `Ouvrir ${n} boosters` : 'Ouvrir le booster';
+        cout.textContent = euros(c);
+        aide.replaceChildren(...(bouton.disabled ? [`Tu les auras dans ${duree(attente(compte, Date.now(), manque))}${compte.kept ? ', ou tout de suite en ' : '.'}`, compte.kept > 0 && h('a', { href: lien('cartes') }, 'vendant des cartes'), compte.kept > 0 && '.']
+          : quoi.prix.kind === 'estime' ? ['Prix du jeu, estimé d’après son contenu : ColleMon n’a pas de prix fiable pour lui.']
+            : quoi.prix.kind === 'ajuste' ? [`En vrai, il coûte ${euros(quoi.prix.real)}. Ici c’est plus cher, sinon on y gagnerait à tous les coups.`] : []).filter(Boolean));
+        for (const [i, b] of [...(quantites ? quantites.children : [])].entries()) b.classList.toggle('s-cher', quoi.prix.amount * QUANTITES[i] > solde());
         montrerChances(chances, quoi.lot(), article ? `Tes chances avec ${prets.length > 1 ? `ces ${prets.length} boosters` : 'ce booster'}` : n > 1 ? `Tes chances avec ${n} boosters` : 'Tes chances avec un booster');
       };
       const quantites = !article && choix(QUANTITES.map((n) => [n, String(n)]), combien, (n) => { combien = n; preparer(); objet.eventail(prets); chiffrer(); });
       if (quantites) { quantites.classList.add('s-quantites'); quantites.setAttribute('aria-label', 'Combien de boosters'); }
       chiffrer();
+      const suivreSolde = () => { if (!bouton.isConnected) bourse.removeEventListener('solde', suivreSolde); else if (bouton.disabled && !panneau.inert) chiffrer(); };
+      bourse.addEventListener('solde', suivreSolde); // les 5 € d'une nouvelle heure peuvent suffire
       const { arts } = quoi.serie.booster ?? { arts: [] };
       const illustrations = !article && arts.length > 1 && h('div', { class: 's-illustrations', role: 'group', 'aria-label': 'Illustration du booster' }, arts.map((a, i) => h('button', { type: 'button', 'aria-label': `Illustration ${i + 1}`, 'aria-pressed': i === quoi.art, onclick: (e) => {
         quoi.art = i;
@@ -262,7 +472,7 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
       } }, photo(a, quoi.serie, 'photo'))));
       const panneau = h('div', { class: 's-panneau' }, h('h1', { class: `s-titre${article ? '' : ' s-logo'}` }, article ? article.name : logo(quoi.serie), (article ? !/^divers/.test(article.set.id) : classique) && h('span', { class: 's-sous-titre' }, article ? article.set.name : 'Collection Classique, trois réimpressions')),
         article && contenu(),
-        h('div', { class: 's-action' }, quantites, h('div', { class: 's-lancer' }, bouton, cout)), chances);
+        h('div', { class: 's-action' }, quantites, h('div', { class: 's-lancer' }, bouton, cout), aide), chances);
       const table = h('div', { class: 's-table' }, h('div', { class: 's-gauche' }, scene, illustrations), panneau);
       zone.replaceChildren(table);
       if (focus) bouton.focus({ preventScroll: true });
@@ -315,7 +525,7 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
       const ouvrir = async () => {
         if (el.disabled) return;
         el.disabled = true;
-        partir();
+        if (!(await partir())) { el.disabled = false; el.style.setProperty('--dechire', 0); return; }
         const [haut, bas, lueur] = ['.s-haut', '.s-bas', '.s-lueur'].map((x) => el.querySelector(x));
         await Promise.all([
           animer(haut, [{ transform: getComputedStyle(haut).transform }, { transform: 'translate(75%, -120%) rotate(38deg)', opacity: 0 }], { duration: 520 }),
@@ -351,7 +561,7 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
       const ouvrir = async () => {
         if (el.disabled) return;
         el.disabled = true;
-        partir();
+        if (!(await partir())) { el.disabled = false; return; }
         await Promise.all([
           animer(vue, [{ transform: 'none' }, { transform: 'rotate(-1.5deg) scale(1.02)', offset: .2 }, { transform: 'rotate(1.5deg) scale(1.04)', offset: .4 }, { transform: 'scale(1.06)', opacity: 1, offset: .6 }, { transform: 'scale(1.35)', opacity: 0 }], { duration: 850, easing: 'ease-in-out' }),
           animer(el.querySelector('.s-eclair'), [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1)', offset: .7 }, { opacity: 0, transform: 'scale(1.5)' }], { duration: 950 }),
@@ -371,7 +581,7 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
       const un = (b) => {
         ++tour;
         const ici = tour;
-        const p = paquet([b], () => {}, () => { if (ici === tour) { b.ouvert = true; cartes([b], () => etal(b)); } });
+        const p = paquet([b], () => true, () => { if (ici === tour) { b.ouvert = true; cartes([b], () => etal(b)); } });
         precharger(b.tirage);
         zone.replaceChildren(h('div', { class: 's-scene' }, p.el), h('p', { class: 's-avance' }, h('button', { type: 'button', class: 'lien petit', onclick: () => etal() }, 'Revenir au coffret')));
         scrollTo(0, 0);
@@ -500,18 +710,52 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
       const cout = quoi.cout();
       const lots = regrouper(tous);
       const entier = n === 1 && !article;
+      // Ce qu'il me reste de cette ouverture : une carte vendue ou notée depuis sa fiche en sort.
+      const restantes = new Map(aRanger(tous).map(([id, kind, q]) => [`${id}|${kind}`, q]));
+      const prixPar = new Map(tous.map((t) => [`${t.carte.id}|${genreDe(t)}`, reprise({ ...t, kind: genreDe(t) })]));
+      const aVendre = (sous = Infinity) => [...restantes].filter(([k, q]) => q > 0 && prixPar.get(k) < sous);
+      const vaut = (l) => l.reduce((x, [k, q]) => x + Math.round(prixPar.get(k) * 100) * q, 0) / 100;
+      const ventes = h('div', { class: 's-ventes' });
+      const tuiles = new Map(); // clé → les tuiles à remettre à jour
+      const majVentes = () => {
+        const [toutes, petites] = [aVendre(), aVendre(1)];
+        const lancer = (l) => async () => {
+          const r = await vendre({ cards: l.map(([k, q]) => { const [id, kind] = k.split('|'); return [id, kind, '', q]; }) });
+          for (const [k] of l) { restantes.set(k, 0); marquer(k, 'Vendue'); }
+          annoncer(`${pluriel(r.count, 'carte')} vendue${r.count > 1 ? 's' : ''} : +${euros(r.gained)}.`);
+          majVentes();
+        };
+        ventes.replaceChildren(...(toutes.length ? [h('p', {}, 'Tes cartes sont rangées dans ', h('a', { href: lien('cartes') }, 'Mes cartes'), '. Touche une carte pour la vendre ou la faire noter.'),
+          h('div', { class: 's-boutons' }, petites.length > 0 && petites.length < toutes.length && deuxFois('bouton', `Vendre les moins de 1 €, +${euros(vaut(petites))}`, 'Appuie encore pour vendre', lancer(petites)),
+            deuxFois('bouton', `Tout vendre, +${euros(vaut(toutes))}`, 'Appuie encore pour tout vendre', lancer(toutes)))]
+          : [h('p', {}, 'Tu n’as plus aucune carte de cette ouverture à vendre.')]).filter(Boolean));
+      };
+      const marquer = (k, mot) => { const li = tuiles.get(k); if (li) { li.classList.add('s-sortie'); li.querySelector('.s-prix').textContent = mot; } };
+      const carteDuLot = (t) => {
+        const k = `${t.carte.id}|${genreDe(t)}`;
+        const li = carteTiree(t, () => (restantes.get(k) > 0 ? fiche({ ...t.carte, kind: genreDe(t), grade: '' }, ({ vendues, note }) => {
+          restantes.set(k, Math.max(0, restantes.get(k) - (note ? 1 : vendues)));
+          if (!restantes.get(k)) marquer(k, note ? `PSA ${note}` : 'Vendue');
+          majVentes();
+        }) : agrandir(t.carte)));
+        tuiles.set(k, li);
+        if (restantes.get(k) === 0) marquer(k, 'Vendue');
+        return li;
+      };
+      majVentes();
       const [belles, autres] = entier ? [lots, []] : [lots.filter((t) => t.eclat || t.promo), lots.filter((t) => !t.eclat && !t.promo)];
       const reste = autres.length > 0 && h('details', { class: 's-reste' }, h('summary', {}, `Voir les ${autres.reduce((x, t) => x + t.n, 0)} autres cartes`));
-      if (reste) reste.addEventListener('toggle', () => { if (reste.children.length === 1) reste.append(h('ul', { class: 's-grille' }, autres.map(carteTiree))); });
-      const encore = h('button', { type: 'button', class: 'bouton fort', onclick: () => { ferme(); scrollTo(0, 0); } }, article ? 'Rouvrir le même' : 'Rouvrir');
+      if (reste) reste.addEventListener('toggle', () => { if (reste.children.length === 1) reste.append(h('ul', { class: 's-grille' }, autres.map(carteDuLot))); });
+      const encore = h('button', { type: 'button', class: 'bouton fort', onclick: () => { ferme(); scrollTo(0, 0); } }, `${article ? 'Rouvrir le même' : 'Rouvrir'}, ${euros(cout)}`);
       const comparer = n >= 9 && chancesDe(quoi.lot()).map((l) => ({ ...l, eus: prets.flatMap((b) => b.tirage).filter((t) => l.sources.includes(t.source)).length })).filter((l) => l.eus || l.attendu >= .5);
       const combienDe = (x) => x.toLocaleString('fr-FR', { maximumFractionDigits: x < 10 ? 1 : 0 });
       zone.replaceChildren(h('div', { class: 's-resultat' },
         h('div', { class: 's-bilan' }, h('div', {}, h('p', { class: 's-valeur nombre', role: 'status' }, euros(valeur)),
-          h('p', { class: 'nombre' }, `de cartes ${cout ? `pour ${article ? 'un coffret' : n > 1 ? `${n} boosters` : 'un booster'} à ${euros(cout)}` : n > 1 ? `dans ${n} boosters` : 'dans ce booster'}`)),
+          h('p', { class: 'nombre' }, `de cartes pour ${article ? 'un coffret' : n > 1 ? `${n} boosters` : 'un booster'} à ${euros(cout)}`)),
         h('div', { class: 's-boutons' }, encore, h('a', { class: 'bouton', href: article ? lien('coffrets') : '#/simulateur' }, article ? 'Un autre coffret' : 'Un autre booster'))),
+        ventes,
         comparer && h('ul', { class: 's-bilan-raretes', 'aria-label': 'Ce que tu as eu, et ce qu’on a en moyenne' }, comparer.map((l) => h('li', { 'data-eclat': l.eclat }, h('strong', { class: 'nombre' }, l.eus), h('span', {}, nomsRaretes(l.raretes)), h('span', { class: 'petit discret nombre' }, `en moyenne ${combienDe(l.attendu)}`)))),
-        belles.length ? h('ul', { class: 's-grille' }, belles.map(carteTiree)) : h('p', { class: 'discret' }, 'Aucune belle carte cette fois.'), reste));
+        belles.length ? h('ul', { class: 's-grille' }, belles.map(carteDuLot)) : h('p', { class: 'discret' }, 'Aucune belle carte cette fois.'), reste));
       scrollTo(0, 0);
       encore.focus({ preventScroll: true });
     }
@@ -524,8 +768,9 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
 
   async function pageBooster(id) {
     const { serie, places } = await lire(id);
-    const { arts, price } = serie.booster;
-    const quoi = { serie, art: Math.floor(Math.random() * Math.max(arts.length, 1)), recente: () => recentes([id]), cout: () => (price ? price.amount * combien : null), lot: () => [[places, combien]],
+    const { arts } = serie.booster;
+    if (serie.cost.amount * combien > solde()) combien = 1; // le lot choisi pour une autre série est trop cher ici
+    const quoi = { serie, art: Math.floor(Math.random() * Math.max(arts.length, 1)), recente: () => recentes([id]), prix: serie.cost, cout: () => Math.round(serie.cost.amount * combien * 100) / 100, demande: () => ({ booster: id, count: combien }), lot: () => [[places, combien]],
       boosters: () => Array.from({ length: combien }, (_, i) => ({ serie, places, art: arts[(quoi.art + i) % arts.length] })) };
     return lieu('boosters', ouverture(quoi), arts[quoi.art]?.photo);
   }
@@ -534,15 +779,16 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
     const article = await api('GET', `/api/simulateur/items/${encodeURIComponent(id)}`);
     const series = new Map(await Promise.all(article.sets.map(async (s) => [s.id, await lire(s.id)])));
     let tirees; // séries des boosters de cette ouverture
-    const quoi = { article, serie: article.set, recente: () => recentes([...series.keys()]), cout: () => article.price?.amount ?? null,
+    const quoi = { article, serie: article.set, recente: () => recentes([...series.keys()]), prix: article.cost, cout: () => article.cost.amount, demande: () => ({ item: article.id }),
       lot: () => [...Map.groupBy(tirees, (x) => x)].map(([x, l]) => [series.get(x).places, l.length]),
       boosters: () => { tirees = repartir(article.sets, article.count); const rang = new Map(); return tirees.map((x) => { const { serie, places } = series.get(x); const n = rang.get(x) ?? 0; rang.set(x, n + 1); const { arts } = serie.booster; return { serie, places, art: arts[n % arts.length] }; }); },
       promos: () => { const cartes = [...article.content.cards]; while (article.content.choice && cartes.length > article.content.choice) cartes.splice(Math.floor(Math.random() * cartes.length), 1); return cartes.map((c) => ({ carte: c.reprint ? { ...c, price: null } : c, reverse: false, eclat: 0, sur: 1, promo: true })); } };
     return lieu('coffrets', ouverture(quoi), article.photo.length ? article.photo : series.values().next().value.serie.booster.arts[0]?.photo);
   }
 
-  return () => {
+  return async () => {
+    await ouvrirCompte();
     const [, , page = '', arg = ''] = location.hash.split('/').map(decodeURIComponent);
-    return page === 'booster' && arg ? pageBooster(arg) : page === 'coffret' && arg ? pageCoffret(arg) : page === 'coffrets' ? pageCoffrets() : page === 'tirages' ? pageTirages() : pageBoosters();
+    return page === 'booster' && arg ? pageBooster(arg) : page === 'coffret' && arg ? pageCoffret(arg) : page === 'coffrets' ? pageCoffrets() : page === 'cartes' ? pageCartes() : page === 'tirages' ? pageTirages() : pageBoosters();
   };
 }
