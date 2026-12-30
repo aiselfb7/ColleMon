@@ -114,6 +114,12 @@ export function aRanger(tirages) {
 }
 const genreDe = (t) => (t.promo && t.carte.reprint ? 'promo' : t.reverse ? 'reverse' : '');
 
+/** Où part une carte qu'on lâche : vers le haut dès un cinquième de sa hauteur ou d'un petit coup sec (`v` en pixels par milliseconde), sur le côté, ou nulle part. */
+export function versOu(dx, dy, v, hauteur) {
+  if (-dy > Math.abs(dx) && (-dy > hauteur * .2 || (v < -.5 && -dy > 24))) return 'haut';
+  return Math.abs(dx) > 70 ? (dx < 0 ? 'gauche' : 'droite') : null;
+}
+
 /** « 1 chance sur 3 » */
 export const chanceSur = (p) => `1 chance sur ${(1 / p).toLocaleString('fr-FR', { maximumFractionDigits: p > .4 ? 1 : 0 })}`;
 
@@ -621,30 +627,70 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
       const details = h('span', { class: 's-details' });
       const compte = h('span', { class: 'petit discret nombre' });
       const scene = h('div', { class: 's-scene s-cartes' }, h('span', { class: 's-halo' }), pile);
+      const indice = h('p', { class: 's-aide s-indice' }, 'Soulève la carte pour voir le bord de la suivante.');
+      let dejaFait = suite.length < 2;
+      try { dejaFait ||= Boolean(localStorage.getItem('simulateur-souleve')); } catch { /* navigation privée */ }
       const poser = (t) => {
         const cachee = t.eclat > 0 || rang < 0; // la première se présente de dos, puis se retourne seule
         const corps = h('span', { class: 's-corps' }, h('span', { class: 's-face' }, image(t.carte, 'high'), (t.eclat > 0 || t.reverse) && h('span', { class: 's-reflet' })), h('span', { class: 's-dos' }));
         const el = h('button', { type: 'button', class: `s-tirage${cachee ? ' s-cachee' : ''}`, 'data-eclat': t.eclat }, corps);
-        let x0 = null;
-        let dx = 0;
-        el.addEventListener('pointerdown', (e) => { x0 = e.clientX; dx = 0; });
+        let prise = null; // la carte tenue du doigt ou de la souris
+        let bouge = false;
+        el.addEventListener('pointerdown', (e) => { if (e.button) return; prise = { x: e.clientX, y: e.clientY, dx: 0, dy: 0, v: 0, t: e.timeStamp }; bouge = false; });
         el.addEventListener('pointermove', (e) => {
-          if (x0 !== null) {
-            dx = e.clientX - x0;
-            if (Math.abs(dx) > 6 && !el.hasPointerCapture(e.pointerId)) el.setPointerCapture(e.pointerId);
-            if (!el.classList.contains('s-cachee')) el.style.translate = `${dx}px`;
+          if (prise) {
+            const [dx, dy, dt] = [e.clientX - prise.x, e.clientY - prise.y, e.timeStamp - prise.t];
+            if (dt > 0) prise.v = prise.v * .4 + (dy - prise.dy) / dt * .6;
+            Object.assign(prise, { dx, dy, t: e.timeStamp });
+            if (!bouge && Math.hypot(dx, dy) > 6) { bouge = true; el.setPointerCapture(e.pointerId); el.classList.add('s-tenue'); if (!el.classList.contains('s-cachee')) decouvrir(); }
+            if (bouge) soulever(el, dx, dy);
           } else if (e.pointerType === 'mouse') { // la carte s'incline sous la souris
             const r = el.getBoundingClientRect();
             const [x, y] = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
             for (const [k, v] of [['--ry', `${(x - .5) * 16}deg`], ['--rx', `${(.5 - y) * 16}deg`], ['--mx', `${x * 100}%`]]) el.style.setProperty(k, v);
           }
         });
-        const fini = () => { x0 = null; if (Math.abs(dx) <= 70) el.style.translate = ''; };
+        const fini = (e) => {
+          if (!prise) return;
+          const { dx, dy, v, t } = prise;
+          prise = null;
+          if (!bouge) return; // un simple appui : le clic s'en charge
+          el.classList.remove('s-tenue');
+          const vers = e.type === 'pointerup' && versOu(dx, dy, e.timeStamp - t > 80 ? 0 : v, el.offsetHeight); // tenue immobile, elle n'a plus d'élan
+          const cachee = el.classList.contains('s-cachee');
+          if (vers && !cachee) { avancer(vers, [dx, dy]); return; }
+          reposer(el);
+          if (vers) retourner(el);
+        };
         el.addEventListener('pointerup', fini);
-        el.addEventListener('pointercancel', () => { dx = 0; fini(); });
-        el.addEventListener('pointerleave', () => { if (x0 === null) for (const k of ['--rx', '--ry', '--mx']) el.style.removeProperty(k); });
-        el.addEventListener('click', () => { if (Math.abs(dx) > 6 && Math.abs(dx) <= 70) return; toucher(dx < 0 ? -1 : 1); });
+        el.addEventListener('pointercancel', fini);
+        el.addEventListener('pointerleave', () => { if (!prise) for (const k of ['--rx', '--ry', '--mx']) el.style.removeProperty(k); });
+        el.addEventListener('click', (e) => { if (!bouge || !e.detail) toucher(); }); // pas après un glissé ; au clavier, toujours
         return el;
+      };
+      /** La carte suit le doigt vers le haut et les côtés, et penche comme si on la prenait par le bas. Encore de dos, elle résiste. */
+      const soulever = (el, dx, dy) => {
+        const cachee = el.classList.contains('s-cachee');
+        const [x, y] = [dx, dy < 0 ? dy : dy * .15].map((v) => v * (cachee ? .25 : 1));
+        const part = (v) => Math.max(0, Math.min(1, v / (el.offsetHeight * .2)));
+        el.style.translate = `${x}px ${y}px`;
+        el.style.rotate = `${x * .03}deg`;
+        el.style.setProperty('--rx', `${part(-y) * 9}deg`);
+        if (!cachee) pile.style.setProperty('--leve', part(Math.max(-y, Math.abs(x))));
+      };
+      let remettre = null;
+      /** Dessous, la suivante montre son vrai bord, même si c'est une belle carte. */
+      const decouvrir = () => {
+        clearTimeout(remettre);
+        if (pile.children.length > 1) pile.firstElementChild.classList.remove('s-cachee');
+        if (indice.isConnected) { indice.remove(); try { localStorage.setItem('simulateur-souleve', '1'); } catch { /* navigation privée */ } }
+      };
+      /** Elle retombe à sa place ; une belle carte aperçue dessous se remet de dos, à retourner. */
+      const reposer = (el) => {
+        for (const k of ['translate', 'rotate', '--rx', '--ry']) el.style.removeProperty(k);
+        pile.style.removeProperty('--leve');
+        const dessous = pile.children.length > 1 && pile.firstElementChild;
+        if (dessous && suite[rang + 1].eclat) remettre = setTimeout(() => dessous.classList.add('s-cachee'), calme() ? 0 : 400);
       };
       const legender = () => {
         const t = suite[rang];
@@ -656,7 +702,9 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
         pile.lastElementChild.setAttribute('aria-label', cachee ? 'Retourner la carte' : `${t.carte.name}. ${rang + 1 < suite.length ? 'Carte suivante' : 'Voir le résultat'}`);
         compte.textContent = `${rang + 1} sur ${suite.length}`;
       };
-      const avancer = (sens) => {
+      const avancer = (vers = 'droite', [x, y] = [0, 0]) => {
+        clearTimeout(remettre);
+        pile.style.removeProperty('--leve');
         const partie = pile.lastElementChild;
         if (rang + 1 >= suite.length) { tour++; fin(); return; }
         if (rang < 0) pile.append(poser(suite[0]));
@@ -664,11 +712,11 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
         if (rang && partie) {
           partie.disabled = true;
           partie.classList.add('s-envolee');
-          if (calme()) partie.remove(); else { // elle s'en va par-dessus la suivante
-            const x = Number.parseFloat(partie.style.translate) || 0;
-            partie.style.translate = '';
+          if (calme()) partie.remove(); else { // elle s'en va par-dessus la suivante, d'où on l'a lâchée
+            const loin = { haut: `translate(${x * 2}px, calc(${y}px - 90%)) rotate(${x * .08}deg)`, gauche: 'translateX(-130%) rotate(-14deg)', droite: 'translateX(130%) rotate(14deg)' }[vers];
+            for (const k of ['translate', 'rotate']) partie.style.removeProperty(k);
             scene.append(partie);
-            animer(partie, [{ transform: `translateX(${x}px)` }, { transform: `translateX(${sens * 130}%) rotate(${sens * 14}deg)`, opacity: 0 }], { duration: 320 }).then(() => partie.remove());
+            animer(partie, [{ transform: `translate(${x}px, ${y}px) rotate(${x * .03}deg)` }, { transform: loin, opacity: 0 }], { duration: 320 }).then(() => partie.remove());
           }
         }
         if (suite[rang + 1]) pile.prepend(poser(suite[rang + 1]));
@@ -688,16 +736,11 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
         el.focus({ preventScroll: true });
         animer(corps, [{ transform: 'rotateY(-90deg) scale(1.06)' }, { transform: 'rotateY(0)' }], { duration: 420, easing: 'cubic-bezier(.2,1.2,.4,1)', fill: 'none' });
       };
-      const toucher = (sens = 1) => {
-        const el = pile.lastElementChild;
-        if (!el.classList.contains('s-cachee')) { avancer(sens); return; }
-        el.style.translate = '';
-        retourner(el);
-      };
+      const toucher = () => { const el = pile.lastElementChild; if (el.classList.contains('s-cachee')) retourner(el); else avancer(); };
       zone.replaceChildren(scene, h('div', { class: 's-sous-carte', role: 'status' }, nom, details),
-        h('p', { class: 's-avance' }, compte, h('button', { type: 'button', class: 'lien petit', onclick: () => { tour++; fin(); } }, article && boosters.length === 1 ? 'Passer' : 'Voir le résultat')));
+        h('p', { class: 's-avance' }, compte, h('button', { type: 'button', class: 'lien petit', onclick: () => { tour++; fin(); } }, article && boosters.length === 1 ? 'Passer' : 'Voir le résultat')), ...(dejaFait ? [] : [indice]));
       scrollTo(0, 0);
-      avancer(1);
+      avancer();
       animer(pile, [{ transform: 'translateY(16%) scale(.86)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420 }).then(() => { if (moi === tour && rang === 0 && !suite[0].eclat) retourner(pile.lastElementChild); });
     }
 

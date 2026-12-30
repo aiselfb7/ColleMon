@@ -152,13 +152,16 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 
 /* Les cartes, une par une */
 .simu .s-pile { position: relative; height: var(--h); aspect-ratio: 245 / 337; max-width: 84vw; }
-.simu .s-tirage { --rx: 0deg; --ry: 0deg; --mx: 50%; position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; perspective: 1100px; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.simu .s-tirage { --rx: 0deg; --ry: 0deg; --mx: 50%; position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; perspective: 1100px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: translate .4s cubic-bezier(.3, 1.3, .5, 1), rotate .4s cubic-bezier(.3, 1.3, .5, 1); }
 .simu .s-tirage:not(:last-child) { pointer-events: none; }
+/* On soulève celle du dessus : une belle carte éclaire déjà dessous. */
+.simu .s-tirage.s-tenue { transition: none; cursor: grabbing; }
+.simu .s-tirage:not(:last-child)::before { content: ''; position: absolute; inset: 1%; border-radius: 4.6% / 3.4%; box-shadow: 0 0 2.6rem .5rem var(--e, transparent); opacity: var(--leve, 0); }
 .simu .s-tirage:focus-visible { outline: none; }
 .simu .s-tirage:focus-visible .s-corps { outline: 2px solid var(--accent-texte); outline-offset: 5px; border-radius: 14px; }
 .simu .s-tirage.s-envolee { inset: auto; height: var(--h); aspect-ratio: 245 / 337; max-width: 84vw; pointer-events: none; }
 .simu .s-corps { position: absolute; inset: 0; transform: rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .5s cubic-bezier(.3, 1.3, .5, 1); }
-.simu .s-tirage:hover:not(.s-cachee) .s-corps { transition-duration: .12s; }
+.simu :is(.s-tirage:hover:not(.s-cachee), .s-tenue) .s-corps { transition-duration: .12s; }
 .simu .s-cachee .s-face, .simu .s-tirage:not(.s-cachee) .s-dos { visibility: hidden; }
 .simu :is(.s-face, .s-dos) { position: absolute; inset: 0; border-radius: 4.6% / 3.4%; overflow: hidden; box-shadow: 0 10px 26px #0007; }
 .simu .s-face .visuel { height: 100%; border-radius: inherit; }
@@ -166,8 +169,8 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 /* Le vrai dos des cartes, sur Poképédia ; la petite image patiente dessous. */
 .simu .s-dos { background: url("https://www.pokepedia.fr/images/a/a0/Verso_d%27une_carte_JCC.png") center / 100% 100%, url("https://www.pokepedia.fr/images/thumb/a/a0/Verso_d%27une_carte_JCC.png/300px-Verso_d%27une_carte_JCC.png") center / 100% 100%, radial-gradient(circle at 50% 50%, #7f9fd0, #22408a 60%, #1a2658); }
 .simu .s-reflet { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: color-dodge; opacity: .5; background: linear-gradient(112deg, transparent 32%, #ff9ec855 42%, #fff6b066 48%, #9effd666 54%, #9ecbff55 60%, transparent 70%) var(--mx) 0 / 260% 100%; }
-.simu .s-tirage .s-reflet { animation: simu-balayer 1.3s .1s ease-out both; }
-.simu .s-tirage:hover .s-reflet { animation: none; }
+.simu .s-tirage:last-child:not(.s-cachee) .s-reflet { animation: simu-balayer 1.3s .1s ease-out both; }
+.simu .s-tirage:last-child:not(.s-cachee):hover .s-reflet { animation: none; }
 .simu .s-reflet.s-fixe { border-radius: 4.6% / 3.4%; opacity: .35; }
 @keyframes simu-balayer { from { background-position: 130% 0; } to { background-position: 50% 0; } }
 
@@ -184,6 +187,7 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 .simu .s-sous-carte strong { font: 700 1.5rem/1.3 var(--titre); }
 .simu .s-details { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .2rem .7rem; }
 .simu .s-details .symbole-carte svg { display: block; height: 1.05rem; width: auto; }
+.simu .s-indice { margin: .5rem auto 0; text-align: center; }
 .simu .s-avance { display: flex; justify-content: center; gap: 1.2rem; align-items: baseline; max-width: none; margin-top: .6rem; }
 
 /* L'étal : le contenu du coffret */
