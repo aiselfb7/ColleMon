@@ -913,7 +913,7 @@ const pageOuvrir = (id) => (id ? pageScelle(id, () => {}, true) : pageScelles(''
 async function pageScelle(id, relier, ouverts = false) {
   const sorte = ouverts ? OUVERTS : SCELLES;
   const s = await api('GET', `/api/scelles/${encodeURIComponent(id)}`);
-  if (s.cards) relier({ series: `#/serie/${encodeURIComponent(s.id)}`, ...(s.openable && { simulateur: `#/simulateur/${encodeURIComponent(s.id)}` }) });
+  if (s.cards) relier({ series: `#/serie/${encodeURIComponent(s.id)}` });
   let genre = '';
   const groupes = s.groups.map(([cle, nom]) => ({ cle, nom, items: s.items.filter((a) => a.group === cle) })).filter((g) => g.items.length);
   const compte = h('p', { class: 'nombre' });
@@ -1505,7 +1505,7 @@ let triSerie = 'numero';
 
 async function pageSerie(id, relier) {
   const s = await api('GET', `/api/series/${encodeURIComponent(id)}`);
-  relier({ ...(s.sealed && { scelles: `#/scelle/${encodeURIComponent(s.id)}` }), ...(s.booster && { simulateur: `#/simulateur/${encodeURIComponent(s.id)}` }) });
+  if (s.sealed) relier({ scelles: `#/scelle/${encodeURIComponent(s.id)}` });
   const compte = h('p', { class: 'nombre' });
   const barre = h('i');
   let filtre = 'toutes';
@@ -3034,12 +3034,13 @@ dialog.addEventListener('close', () => { if (modifiee) afficher(true); });
 
 // Onglets qui réunissent plusieurs pages : un choix en haut de page passe de l'une à l'autre.
 const VOLETS = {
-  catalogue: { series: 'Cartes', scelles: 'Items scellés', simulateur: 'Simulateur' },
+  catalogue: { series: 'Cartes', scelles: 'Items scellés' },
   collection: { collection: 'Cartes', 'collection-scelles': 'Items scellés', ouverts: 'Opening' },
   marche: { ventes: 'Ventes', panier: titrePanier, gradation: 'Gradation', statistiques: 'Statistiques' },
 };
-let jumelle = {}; // série ouverte : la même, côté cartes, items scellés ou simulateur
-const pageSimulateur = creerSimulateur({ h, api, choix, euros, pluriel, logo, image, numero, agrandir, outilsSeries, imageOu, detourer, adresse });
+let jumelle = {}; // série ouverte : la même, côté cartes ou items scellés
+let dehors = '#/series'; // dernière page vue hors du simulateur : on y revient en le quittant
+const pageSimulateur = creerSimulateur({ h, api, choix, euros, pluriel, logo, image, numero, agrandir, imageOu, imageArticle, detourer, adresse, sortie: () => dehors });
 const PARENTE = { '': 'series', serie: 'series', scelle: 'scelles', ouvrir: 'ouverts', photo: 'collection' };
 
 /** Marque l'onglet ouvert, qui rouvrira la même page, et renvoie le choix à poser en haut de page. */
@@ -3068,6 +3069,9 @@ async function afficher(garder = false) {
     contenu = [h('div', { class: 'vide' }, h('h1', {}, 'Page indisponible'), h('p', {}, e.message))];
   }
   if (moi !== tour) return;
+  // Le simulateur est un endroit à part : le haut de page de ColleMon laisse place au sien (simulateur.css).
+  document.documentElement.dataset.lieu = contenu[0]?.matches?.('.simu') ? 'simulateur' : '';
+  if (nom !== 'simulateur') dehors = location.hash || '#/series';
   jumelle = autre;
   page.replaceChildren(...[situer(pages[nom] ? nom : 'series'), ...contenu.flat(3)].filter(Boolean));
   const volet = page.querySelector('.volets [aria-current]'); // sur un petit écran, la rangée défile
@@ -3082,7 +3086,7 @@ async function suivre() {
   if (!retourEnCours) montrerRetour(etat.history);
   // Des nouveautés sont arrivées de l'autre appareil : la page les montre, sauf si une saisie est en cours.
   if (avant && etat.telephone && avant.telephone && etat.telephone.revision !== avant.telephone.revision) aRelire = true;
-  if (aRelire && !location.hash.startsWith('#/simulateur/') && !document.querySelector('dialog[open]') && !document.activeElement?.matches('input, textarea, select')) { aRelire = false; afficher(true); }
+  if (aRelire && !location.hash.startsWith('#/simulateur') && !document.querySelector('dialog[open]') && !document.activeElement?.matches('input, textarea, select')) { aRelire = false; afficher(true); }
   montrerProfil();
   const j = etat.catalogJob;
   $('#bandeau').textContent = j ? `Téléchargement du catalogue${j.total ? ` : ${j.done} séries sur ${j.total}` : ''}. C’est plus long la première fois.` : etat.error ?? '';

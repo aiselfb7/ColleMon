@@ -127,6 +127,7 @@ const trente = () => [place(2, COMMUNE), place(1, RARE, [[4, rare('Double rare')
 // Petites séries à part.
 const PARTICULIERES = {
   cel25: celebrations, '30th': trente,
+  '30th-c': () => [place(3, () => true, [[1, () => true, 2]])], // booster des coffrets Ultra Premium : trois réimpressions, toujours
   dv1: () => [place(5, et(HOLO, sauf(secrete)), [[90, secrete, 3]])],
   dc1: () => [...base(4, 2), place(1, RARE, [[12, rare('Ultra Rare'), 2]])],
   det1: () => [place(2, COMMUNE), place(1, RARE), place(1, RARE, [[5, rare('Ultra Rare'), 2]])],
@@ -149,7 +150,7 @@ export function booster(id, cartes) {
 /** Séries dont on sait remplir un booster. */
 export const connue = (id) => Boolean(PARTICULIERES[id] ?? EPOQUES.some(([re]) => re.test(id)));
 
-/** Tire un booster : [{ carte, reverse, eclat, sur }], les plus belles en dernier. `hasard` rend un nombre entre 0 et 1. */
+/** Tire un booster : [{ carte, reverse, eclat, sur, source }], les plus belles en dernier. `hasard` rend un nombre entre 0 et 1. */
 export function tirer(places, hasard = Math.random) {
   const sorties = new Set();
   const une = (liste) => {
@@ -162,7 +163,7 @@ export function tirer(places, hasard = Math.random) {
   const tirages = places.flatMap((p) => Array.from({ length: p.n }, () => {
     let u = hasard();
     for (const x of p.chances) {
-      if (u < 1 / x.sur) return { carte: une(x.cartes), reverse: false, eclat: x.eclat, sur: x.sur };
+      if (u < 1 / x.sur) return { carte: une(x.cartes), reverse: false, eclat: x.eclat, sur: x.sur, source: x };
       u -= 1 / x.sur;
     }
     return { carte: une(p.sinon), reverse: p.reverse, eclat: 0, sur: 1 };
