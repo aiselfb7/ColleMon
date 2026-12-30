@@ -80,31 +80,58 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 .simu .s-gauche { position: sticky; top: 1rem; display: grid; justify-items: center; gap: 1rem; min-width: 0; }
 .simu .s-scene { position: relative; isolation: isolate; display: grid; place-items: center; width: 100%; height: calc(var(--h) + 3rem); }
 .simu .s-paquet, .simu .s-boite { position: relative; display: block; padding: 0; border: 0; background: none; color: inherit; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.simu .s-paquet { --dechire: 0; height: var(--h); cursor: grab; touch-action: pan-y; }
-.simu .s-paquet:active { cursor: grabbing; }
-.simu .s-boite { width: min(100%, calc(var(--h) * 1.15)); height: var(--h); cursor: pointer; }
-.simu .s-boite .visuel.article { width: 100%; height: 100%; aspect-ratio: auto; overflow: visible; filter: drop-shadow(0 1.2rem 1.6rem #0006); }
+.simu .s-boite { width: min(100%, calc(var(--h) * 1.15)); height: var(--h); cursor: pointer; touch-action: pan-y; }
+.simu .s-boite .visuel.article { width: 100%; height: 100%; aspect-ratio: auto; overflow: visible; pointer-events: none; filter: drop-shadow(0 1.2rem 1.6rem #0006); }
 .simu .s-boite .visuel.article > .detouree { width: min(100%, calc(var(--h) * var(--ratio))); }
 .simu .s-boite .visuel.article > .compose { width: auto; height: 96%; max-width: 100%; }
-.simu .s-boite:hover:enabled .visuel.article { transform: scale(1.02); transition: transform .25s; }
 .simu .s-eclair { position: absolute; inset: -30%; border-radius: 50%; background: radial-gradient(closest-side, #fff, #ffe9a6cc 30%, #ffc91f55 55%, transparent 80%); opacity: 0; pointer-events: none; }
 .simu :is(.s-paquet, .s-boite):disabled { opacity: 1; }
-.simu :is(.s-moitie, .s-derriere) { display: grid; place-items: center; height: var(--h); }
-.simu :is(.s-moitie, .s-derriere) > :is(img, .s-uni) { width: auto; height: var(--h); max-width: min(78vw, 24rem); object-fit: contain; pointer-events: none; }
 .simu .s-paquet .detouree, .simu .s-case .detouree, .simu .s-illustrations .detouree, .simu .s-mini .detouree { aspect-ratio: var(--ratio); }
-.simu .s-moitie { position: relative; filter: drop-shadow(0 14px 22px #0006); }
-.simu .s-bas { clip-path: inset(12% -20% -20% -20%); }
-.simu .s-haut { position: absolute; inset: 0; clip-path: inset(-20% -20% 88% -20%); transform-origin: 0 12%; transform: rotate(calc(var(--dechire) * -9deg)) translateY(calc(var(--dechire) * -1.2rem)); }
-.simu .s-paquet:not(:active) .s-haut { transition: transform .25s; }
-.simu .s-derriere { position: absolute; inset: 0; z-index: -1; filter: brightness(.72); transform: rotate(calc(var(--i) * 7deg)) translateX(calc(var(--i) * 9%)); transition: transform .3s cubic-bezier(.2, .7, .2, 1); }
-.simu .s-lueur { position: absolute; left: -12%; right: -12%; top: 12%; height: 5px; margin-top: -2px; border-radius: 50%; background: #fff; box-shadow: 0 0 18px 6px #fff, 0 0 50px 18px var(--accent); opacity: 0; pointer-events: none; }
+/* Le booster en volume (paquet.js) : la photo en facettes sur un coussin. --l et --h : sa largeur et sa hauteur ; --bascule et --pivot : comment on le tient, en degrés. */
+.simu .s-paquet { --film: linear-gradient(100deg, var(--haut), var(--trait-fort) 45%, var(--haut) 80%); --bascule: 0; --pivot: 0; --ratio: .546; --l: calc(var(--h) * var(--ratio)); --loin: calc(var(--h) * 2.4); width: var(--l); height: var(--h); cursor: grab; touch-action: pan-y; }
+.simu .s-paquet:active { cursor: grabbing; }
+.simu .s-paquet > * { position: absolute; inset: 0; pointer-events: none; }
+.simu :is(.s-sachet, .s-bande) { position: absolute; inset: 0; transform-style: preserve-3d; }
+.simu .s-bande { transform-origin: 50% 4%; }
+/* Tout est placé par des transformations : left et top sont arrondis au pixel, et l'image se décalerait d'une facette à l'autre. */
+.simu .s-morceau { position: absolute; left: 0; top: 0; overflow: hidden; transform-origin: 0 0; backface-visibility: hidden; transform: translate3d(calc(var(--l) * var(--x)), calc(var(--h) * var(--y)), calc(var(--h) * var(--z))) matrix3d(1, 0, calc(var(--a) / var(--ratio)), 0, 0, 1, var(--b), 0, 0, 0, 1, 0, 0, 0, 0, 1); }
+.simu .s-morceau::before, .simu .s-bord::after { content: ''; position: absolute; left: 0; top: 0; width: var(--l); height: var(--h); transform: translate(calc(var(--l) * var(--x) * -1), calc(var(--h) * var(--y) * -1)); background-image: var(--photo); background-size: 100% 100%; clip-path: var(--trace); }
+.simu .s-bord::after { background: linear-gradient(#0000 8%, #0004 29%, #0006 50%, #0004 72%, #0000 93%); opacity: calc(1 - max(var(--pivot), var(--pivot) * -1) * .03); }
+.simu .s-tranche { border-radius: 3% / 6%; }
+.simu .s-tranche::before { filter: brightness(calc(.64 - var(--k) * .08)); }
+.simu .s-lisere::before { background: #f2f4f6; }
+.simu .s-envers { backface-visibility: visible; }
+.simu .s-envers::before { background: linear-gradient(#eef1f4, #aeb6c0 45%, #dfe3e8 70%, #fff) 0 0 / 100% 9%; }
+.simu .s-ouvert .s-bande > * { opacity: 0; transition: opacity .3s .14s; }
+/* Le décor que le film reflète : un degré de pente, un quatre centième de largeur. Il glisse quand le booster tourne. */
+.simu .s-lustre { position: absolute; left: 0; top: 0; width: calc(var(--l) / 2); height: 25%; transform-origin: 0 0; will-change: transform; transform: translate(calc(var(--l) / -400 * var(--k) * (var(--n) + var(--pivot))), calc(var(--bascule) * .3%)) scale(var(--k), 4);
+  background: radial-gradient(closest-side, #fffd, #fff8 40%, #fff0) 69.5% 50% / 2.6% 98% no-repeat, radial-gradient(closest-side, #fff8, #fff5 40%, #fff0) 70.4% 24% / 1.7% 56% no-repeat, radial-gradient(closest-side, #fff7, #fff4 40%, #fff0) 68.7% 82% / 1.6% 50% no-repeat,
+    radial-gradient(closest-side, #fffc, #fff7 40%, #fff0) 36% 50% / 2.8% 98% no-repeat, radial-gradient(closest-side, #fff7, #fff4 40%, #fff0) 35.2% 80% / 1.8% 54% no-repeat, radial-gradient(closest-side, #fff6, #fff4 40%, #fff0) 36.9% 18% / 1.8% 48% no-repeat,
+    radial-gradient(closest-side, #fff5, #fff3 40%, #fff0) 40% 50% / 13% 98% no-repeat, radial-gradient(closest-side, #0006, #0004 50%, #0000) 87% 50% / 34% 100% no-repeat, radial-gradient(closest-side, #0006, #0004 50%, #0000) 13% 50% / 34% 100% no-repeat; }
+.simu .s-serti .s-lustre { background: linear-gradient(90deg, #0005 10%, #0000 26%, #fff0 31%, #fff7 36.5%, #fff0 43%, #fff0 64%, #fff8 69%, #fff0 74%, #0000 78%, #0005 90%); }
+.simu .s-sans-photo .s-morceau:not(.s-lisere, .s-envers)::before { --crans: repeating-linear-gradient(90deg, #0003 0 1px, #fff3 1px 2px, #0000 2px 4px); background: var(--crans) 0 0 / 100% 7% no-repeat, var(--crans) 0 100% / 100% 6.8% no-repeat, var(--film); }
+.simu .s-marque { position: absolute; inset: 20% 12%; display: grid; align-content: center; justify-items: center; gap: .4rem; transform: translateZ(calc(var(--h) * .051)); }
+.simu .s-marque .logo { width: 100%; height: auto; }
+.simu .s-ombre { --nuit: #000a; inset: 10% 13% 5%; background: var(--nuit); box-shadow: 0 1.3rem 2.2rem 1.3rem var(--nuit); will-change: transform; transform: translate(calc(var(--pivot) * -.35px), calc(var(--bascule) * .4px)); }
+:root[data-theme=clair] .simu .s-ombre { --nuit: #0005; }
+.simu .s-interieur { background: linear-gradient(#c9cfd6 6%, #6c7580 9%, #2b3037 14%); }
+.simu .s-liasse { position: absolute; left: 3.5%; top: 13%; width: 93%; aspect-ratio: 245 / 337; }
+.simu .s-liasse::before { content: ''; position: absolute; inset: 0; border-radius: 4.6% / 3.4%; box-shadow: 0 6px 16px #0008; opacity: 0; }
+.simu .s-ouvert .s-liasse::before { opacity: 1; transition: opacity .4s; }
+.simu .s-liasse .s-dos { box-shadow: 0 1px 2px #0006; }
+.simu .s-liasse > :nth-child(1) { translate: 0 -2.4px; }
+.simu .s-liasse > :nth-child(2) { translate: 0 -1.2px; }
+.simu .s-paquet:not(.s-entame) :is(.s-interieur, .s-sorties, .s-lisere) { visibility: hidden; }
+.simu .s-derriere { position: absolute; inset: 0; display: grid; place-items: center; filter: brightness(.72); transform: rotate(calc(var(--i) * 7deg)) translateX(calc(var(--i) * 9%)); transition: transform .3s cubic-bezier(.2, .7, .2, 1); }
+.simu .s-derriere > :is(img, .s-uni) { width: auto; height: var(--h); object-fit: contain; }
+.simu .s-astuce { inset: auto auto -1.3rem 50%; translate: -50%; width: max-content; padding: .3rem .8rem; border-radius: 1rem; background: var(--haut); color: var(--encre); font-size: .875rem; box-shadow: var(--ombre); }
 .simu .s-illustrations { display: flex; justify-content: center; gap: .4rem; }
 .simu .s-illustrations button { height: 4.6rem; padding: 4px; border: 2px solid transparent; border-radius: 8px; background: none; cursor: pointer; }
 .simu .s-illustrations button[aria-pressed=true] { border-color: var(--accent); }
 .simu .s-illustrations img { display: block; height: 100%; width: auto; object-fit: contain; }
 
 .simu .s-panneau { display: grid; gap: 1.5rem; min-width: 0; transition: opacity .25s; }
-.simu .s-partie .s-panneau, .simu .s-partie .s-illustrations { opacity: 0; transition: opacity .25s; }
+.simu .s-partie :is(.s-panneau, .s-illustrations) { opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; }
 .simu .s-titre { font-size: 1.9rem; letter-spacing: -.02em; }
 .simu .s-titre .logo { display: block; height: 4.2rem; max-width: 100%; object-fit: contain; object-position: left center; filter: var(--logo); }
 .simu .s-sous-titre { display: block; margin-top: .4rem; font: 600 1.1rem/1.35 var(--texte); letter-spacing: 0; }
@@ -260,6 +287,118 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 .simu .s-dit h2 { font-size: 2.4rem; }
 .simu .s-dit .s-boutons { justify-content: center; margin-top: .7rem; }
 
+/* Les paliers : ce qu'on a gagné, posé sur l'étagère, puis où on en est. */
+.simu .s-pastille { display: inline-block; min-width: 1.3rem; margin-left: .35rem; padding: 0 .35rem; border-radius: 1rem; background: var(--accent); color: var(--sur-accent); font: 750 .75rem/1.3rem var(--texte); text-align: center; }
+.simu .s-paliers { display: grid; gap: 3.5rem; max-width: 1380px; margin: 1.2rem auto 0; }
+.simu :is(.s-paliers :is(h1, h2), .s-franchis):focus { outline: none; }
+.simu .s-gagnes { display: grid; justify-items: center; gap: 1.3rem; min-width: 0; text-align: center; }
+.simu .s-gagnes h1 { font-size: clamp(1.7rem, 3.4vw, 2.9rem); letter-spacing: -.03em; }
+.simu .s-tout { padding: .85rem 1.6rem; border-radius: 12px; font-size: 1.1rem; font-weight: 700; }
+.simu .s-etagere { --o: 11rem; display: grid; grid-template-columns: repeat(auto-fit, clamp(10.5rem, 100% / 6, 13rem)); justify-content: center; row-gap: 2.4rem; width: 100%; margin: .4rem 0 0; padding: 0; list-style: none; }
+.simu .s-etagere.s-peu { --o: 15rem; grid-template-columns: repeat(auto-fit, 17rem); }
+.simu .s-gagne { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 0; }
+.simu .s-gagne .s-objet { height: auto; padding-top: 1.2rem; }
+.simu :is(.s-gagne, .s-franchis li) .s-objet::before { content: ''; position: absolute; inset: auto auto 0 50%; width: calc(var(--o) * 1.7); height: calc(var(--o) * 1.15); translate: -50%; background: radial-gradient(closest-side, #ffd86a66, #ffc91f1f 55%, transparent); pointer-events: none; } /* éclairé par-derrière */
+.simu .s-gagne .s-etiquette { grid-template-rows: auto 1fr auto; align-content: stretch; }
+.simu .s-gagne .s-nom { text-wrap: wrap; } /* le nom d'abord, « à 25 % » dessous */
+.simu .s-gagne .bouton { grid-row: 3; margin-top: .9rem; padding: .6rem 1.4rem; border-radius: 12px; font-weight: 700; line-height: 1.5rem; }
+.simu .s-gagne:only-child .bouton { padding: .8rem 2rem; font-size: 1.1rem; }
+.simu .s-piece { display: grid; place-items: center; width: calc(var(--o) * .66); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 34% 26%, #fff6cf, #ffdf5e 30%, #f3b90c 66%, #c98c00); box-shadow: inset 0 0 0 calc(var(--o) * .022) #ffe98f, inset 0 0 0 calc(var(--o) * .04) #a8730066, 0 .4rem .6rem #0006; color: #4d3400; font: 850 min(calc(var(--o) * .2), calc(var(--o) * .78 / var(--n)))/1 var(--titre); letter-spacing: -.03em; white-space: nowrap; }
+.simu .s-eventail { display: grid; place-items: end center; height: var(--o); }
+.simu .s-eventail > span { grid-area: 1 / 1; display: grid; place-items: end center; height: var(--o); transform: rotate(calc(var(--i) * 8deg)) translateX(calc(var(--i) * 14%)); transform-origin: 50% 100%; filter: drop-shadow(0 .4rem .5rem #0005); }
+.simu .s-eventail > span:not(:last-child) { filter: brightness(.7) drop-shadow(0 .4rem .5rem #0005); }
+.simu .s-eventail img { display: block; width: auto; height: var(--o); object-fit: contain; }
+.simu .s-eventail .detouree { width: calc(var(--o) * var(--ratio)); height: auto; aspect-ratio: var(--ratio); }
+.simu .s-eventail .s-uni { height: var(--o); }
+.simu .s-eventail [aria-hidden] .nom-serie { visibility: hidden; }
+.simu :is(.s-gagne, .s-franchis li) .s-objet > .visuel.article { height: var(--o); }
+.simu :is(.s-gagne, .s-franchis li) .s-objet > .visuel.article > .detouree { width: min(100%, calc(var(--o) * var(--ratio))); }
+.simu :is(.s-gagne, .s-franchis li) .s-objet > .visuel.article > .compose { width: auto; height: 100%; max-width: 100%; }
+/* La piste : le bord d'une étagère qui s'allume, avec sur chaque palier la silhouette de ce qu'il donne. */
+.simu .s-progres { display: grid; justify-items: start; gap: 1.4rem; min-width: 0; }
+.simu .s-tete-progres { display: grid; justify-items: start; gap: .4rem; }
+.simu .s-tete-progres p { color: var(--discret); }
+.simu .s-tete-progres .bouton { margin-top: .8rem; }
+.simu .s-pistes { width: 100%; margin: 0; padding: 0; list-style: none; }
+.simu .s-pistes li + li { border-top: 1px solid var(--trait); }
+.simu .s-rang { display: grid; grid-template-columns: 4.2rem minmax(10rem, 17rem) minmax(0, 1fr) 16.5rem; align-items: center; gap: 0 1.6rem; padding: 1.1rem 0; color: inherit; text-decoration: none; }
+.simu .s-rang:hover { color: inherit; }
+.simu a.s-rang .s-nom > span { color: var(--discret); font-weight: 400; }
+.simu a.s-rang:hover .s-nom > span { color: var(--accent-texte); }
+.simu a.s-rang:hover .s-vignette { transform: translateY(-.2rem) scale(1.07); }
+.simu .s-vignette { --v: 5rem; display: grid; place-items: center; height: var(--v); transition: transform .2s cubic-bezier(.2, .7, .2, 1); }
+.simu .s-vignette > img { height: var(--v); max-width: 100%; object-fit: contain; }
+.simu .s-vignette > .detouree { width: min(100%, calc(var(--v) * var(--ratio))); height: auto; aspect-ratio: var(--ratio); }
+.simu .s-vignette > .s-uni { height: var(--v); }
+.simu .s-vignette > .visuel { width: 3.6rem; border-radius: 4px; }
+.simu .s-vignette > .s-dos { position: static; width: 3.6rem; aspect-ratio: 245 / 337; opacity: .45; box-shadow: none; }
+.simu .s-vignette > svg { width: 2.6rem; height: 2.6rem; fill: none; stroke: var(--discret); stroke-width: 1.5; stroke-linejoin: round; }
+.simu .s-vignette .nom-serie { display: none; }
+.simu .s-qui, .simu .s-reste-a { display: grid; gap: .1rem; min-width: 0; }
+.simu .s-qui .s-nom { font-size: 1.05rem; }
+.simu .s-reste-a { text-align: right; }
+.simu .s-reste-a > span { color: var(--discret); font-size: .9375rem; text-wrap: balance; }
+.simu .s-piste { --m: 2.6rem; --rail: 1.75rem; --bout: calc(var(--m) / 2 - .85rem); position: relative; display: grid; grid-template-columns: repeat(var(--n), 1fr); }
+.simu .s-piste::before, .simu .s-piste > i { content: ''; position: absolute; left: 0; top: var(--rail); height: .3rem; border-radius: 1rem; }
+.simu .s-piste::before { right: var(--bout); background: color-mix(in srgb, var(--encre) 14%, transparent); }
+.simu .s-piste > i { width: calc(100% / var(--n) * var(--ou) - var(--m) / 2 * min(1, var(--ou))); background: var(--accent); }
+.simu .s-pleine > i { right: var(--bout); width: auto; }
+.simu .s-repere { position: relative; display: grid; justify-items: center; gap: .65rem; justify-self: end; width: var(--m); color: color-mix(in srgb, var(--discret) 60%, var(--fond)); --dedans: var(--fond); }
+.simu .s-repere svg { width: 1.7rem; height: 1.7rem; fill: currentColor; }
+.simu .s-repere .creux { fill: none; stroke: var(--dedans); stroke-width: 1.7; }
+.simu .s-repere .plein { fill: var(--dedans); }
+.simu .s-repere .trait { fill: none; stroke: currentColor; stroke-width: 1.7; }
+.simu .s-repere > span { color: var(--discret); font-size: .8125rem; line-height: 1; white-space: nowrap; }
+.simu .s-suivant { color: var(--encre); }
+.simu .s-suivant > span { color: var(--encre); font-weight: 700; }
+.simu .s-repere:is([data-etat=done], [data-etat=ready]) { color: var(--accent); --dedans: var(--sur-accent); }
+.simu .s-repere[data-etat=ready] svg { filter: drop-shadow(0 0 .4rem var(--accent)); }
+/* Les paliers franchis, là où on les franchit : le même objet éclairé sur son étagère, le reste à côté. */
+.simu .s-franchis { --objet: 7rem; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1rem 2.6rem; }
+.simu .s-franchis > div { display: grid; justify-items: start; gap: .4rem; }
+.simu .s-franchis ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 21rem)); margin: 0; padding: 0; list-style: none; }
+.simu .s-franchis li { --o: 5.8rem; position: relative; display: grid; grid-template-columns: var(--objet) minmax(0, 1fr); align-items: end; gap: .9rem; padding-bottom: .5rem; }
+.simu .s-franchis .s-objet { position: static; height: auto; padding: 0; } /* l'étagère passe sous toute la ligne */
+.simu .s-franchis li .s-objet::before { left: calc(var(--objet) / 2); }
+.simu .s-franchis .s-objet > .visuel.article { width: 100%; }
+.simu .s-franchis .s-qui { justify-items: start; padding: .2rem 1rem .9rem 0; }
+.simu .s-franchis :is(.bouton, .s-pris) { margin-top: .5rem; padding: .4rem 1rem; border-radius: 10px; font-weight: 700; }
+.simu .s-franchis .s-pris { padding-inline: 0; border: 1px solid transparent; color: var(--discret); font-weight: 400; }
+.simu .s-coche { display: grid; place-items: center; height: calc(var(--o) * .66); color: var(--accent-texte); font: 700 2.2rem/1 var(--titre); }
+.simu .s-dit .s-franchis { grid-template-columns: minmax(0, 22rem); justify-content: center; gap: 0; margin-top: 1rem; text-align: left; }
+.simu .s-dit .s-franchis > div { padding-left: calc(var(--objet) + .9rem); }
+.simu .s-dit .s-franchis h2 { font-size: 1.2rem; }
+.simu .s-dit .s-franchis ul { grid-template-columns: minmax(0, 1fr); }
+.simu .s-retour:has(.s-franchis) .s-support { --h: min(40vh, 25rem); }
+.simu .s-suivi { min-height: 1.45em; margin-top: -.6rem; color: var(--discret); line-height: 1.45; }
+.simu .s-suivi a { text-decoration: none; }
+.simu .s-suivi a:hover { text-decoration: underline; }
+@media (max-width: 1100px) { /* la piste passe sous le nom */
+  .simu .s-rang { grid-template-columns: 4.2rem minmax(0, 1fr) auto; row-gap: .7rem; }
+  .simu .s-vignette { grid-row: 1 / span 2; }
+  .simu .s-reste-a { grid-row: 1; grid-column: 3; }
+  .simu .s-piste { grid-column: 2 / -1; }
+}
+@media (max-width: 700px) {
+  .simu .s-pastille { margin-left: .25rem; }
+  .simu .s-paliers { gap: 2.6rem; margin-top: .8rem; }
+  .simu .s-etagere, .simu .s-etagere.s-peu { --o: 7.4rem; grid-template-columns: repeat(auto-fit, minmax(6.8rem, 1fr)); row-gap: 1.8rem; }
+  .simu .s-etagere:not(:has(> :nth-child(3))) { --o: 10rem; }
+  .simu .s-gagne:only-child { --o: 14rem; }
+  .simu .s-gagne:only-child .s-etiquette { font-size: 1rem; }
+  .simu .s-gagne:not(:only-child) .bouton { padding-inline: .9rem; }
+  .simu .s-rang { grid-template-columns: 3.2rem minmax(0, 1fr); column-gap: 1rem; align-items: start; }
+  .simu .s-vignette { --v: 4.4rem; grid-row: 1 / span 3; }
+  .simu .s-vignette > .visuel { width: 3.2rem; }
+  .simu .s-rang .s-qui { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .1rem .8rem; }
+  .simu .s-rang .s-serie { white-space: nowrap; }
+  .simu .s-progres .choix button { padding-inline: min(.62rem, 2.1vw); }
+  .simu .s-reste-a { grid-row: auto; grid-column: auto; display: block; text-align: left; font-size: .9375rem; }
+  .simu .s-franchis { --objet: 6.4rem; grid-template-columns: minmax(0, 1fr); }
+  .simu .s-franchis ul { grid-template-columns: minmax(0, 1fr); gap: 1.2rem; }
+  .simu .s-retour:has(.s-franchis) .s-support { --h: 34vh; }
+  .simu .s-suivi { margin-top: 0; }
+}
 @media (max-width: 1240px) and (min-width: 701px) { .simu .s-tete { grid-template-columns: 1fr auto auto; row-gap: 0; } .simu .s-bourse { grid-column: 3; } .simu .s-nav { grid-row: 2; grid-column: 1 / -1; justify-self: center; } }
 @media (max-width: 1000px) { .simu .s-table { grid-template-columns: minmax(0, 1fr); } .simu .s-gauche { position: static; } .simu .s-panneau { width: min(34rem, 100%); margin: auto; } }
 @media (max-width: 700px) {
@@ -305,12 +444,14 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
   .simu .s-etiquette .s-serie { font-size: .75rem; }
   .simu .s-table { gap: .9rem; }
   .simu .s-scene { height: calc(var(--h) + 1.6rem); }
+  .simu .s-derriere { transform: rotate(calc(var(--i) * 5deg)) translateX(calc(var(--i) * 9%)); } /* plus serré : l’éventail de 100 boosters touchait le texte du dessous */
   .simu .s-titre { font-size: 1.4rem; text-align: center; }
   .simu .s-titre .logo { height: 2.7rem; margin: auto; object-position: center; }
   .simu .s-logo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* le booster le dit déjà */
   .simu .s-cartes { --h: min(54vh, 118vw); }
   .simu .s-panneau { gap: 1.2rem; }
   .simu .s-action { position: sticky; bottom: 0; z-index: 2; margin: 0 -1rem; padding: .8rem 1rem calc(var(--bas-ecran, 0px) + .8rem); background: var(--fond); order: 9; }
+  html[data-lieu=simulateur]:has(.s-action) #annonce:popover-open { bottom: calc(var(--bas-ecran, 0px) + 9.5rem); } /* au-dessus du bouton, pas devant */
   .simu .s-illustrations button { height: 3.4rem; }
   .simu .s-visees { gap: .5rem; }
   .simu .s-boutons { width: 100%; }
