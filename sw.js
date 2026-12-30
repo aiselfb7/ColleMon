@@ -1,6 +1,6 @@
 // Garde ColleMon sur le téléphone pour qu'il s'ouvre sans Internet, et passe les demandes de la page au programme qui tourne à côté.
-const VERSION = 'collemon-cd63c3e0217e';
-const FICHIERS = ["./","accueil.js","app.js","avatars.js","boitiers.js","coeur.js","envoi.js","icone.svg","icones/180.png","icones/192.png","icones/512.png","icones/icone.svg","index.html","jour.js","licences.txt","logos.js","manifest.webmanifest","partage.js","photo.js","pokemon.js","qr.js","raretes.js","sqlite3.wasm","style.css","telephone.css","theme.js","vitrine.js"];
+const VERSION = 'collemon-4bec34ec17f8';
+const FICHIERS = ["./","accueil.js","app.js","avatars.js","boitiers.js","coeur.js","envoi.js","icone.svg","icones/180.png","icones/192.png","icones/512.png","icones/icone.svg","index.html","jour.js","licences.txt","logos.js","manifest.webmanifest","partage.js","photo.js","pokemon.js","qr.js","raretes.js","simulateur.js","sqlite3.wasm","style.css","telephone.css","theme.js","tirage.js","vitrine.js"];
 const IMAGES = 'collemon-images';
 const MAX_IMAGES = 1500;
 const SITES = /^https:\/\/(assets\.tcgdex\.net|limitlesstcg\.nyc3\.cdn\.digitaloceanspaces\.com|www\.pokepedia\.fr|tcgplayer-cdn\.tcgplayer\.com)\//;

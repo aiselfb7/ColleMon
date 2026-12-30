@@ -7,6 +7,7 @@ import { composerImage, composerPage, enImage, oublier, parHuit } from './partag
 import { JEUX, POKEMON, STARTERS, TYPES } from './pokemon.js';
 import { rarete } from './raretes.js';
 import { cadreCentre, RATIOS, redresser, trouverCoins } from './photo.js';
+import { creerSimulateur } from './simulateur.js';
 
 const $ = (s) => document.querySelector(s);
 const page = $('#page');
@@ -912,7 +913,7 @@ const pageOuvrir = (id) => (id ? pageScelle(id, () => {}, true) : pageScelles(''
 async function pageScelle(id, relier, ouverts = false) {
   const sorte = ouverts ? OUVERTS : SCELLES;
   const s = await api('GET', `/api/scelles/${encodeURIComponent(id)}`);
-  if (s.cards) relier({ series: `#/serie/${encodeURIComponent(s.id)}` });
+  if (s.cards) relier({ series: `#/serie/${encodeURIComponent(s.id)}`, ...(s.openable && { simulateur: `#/simulateur/${encodeURIComponent(s.id)}` }) });
   let genre = '';
   const groupes = s.groups.map(([cle, nom]) => ({ cle, nom, items: s.items.filter((a) => a.group === cle) })).filter((g) => g.items.length);
   const compte = h('p', { class: 'nombre' });
@@ -1504,7 +1505,7 @@ let triSerie = 'numero';
 
 async function pageSerie(id, relier) {
   const s = await api('GET', `/api/series/${encodeURIComponent(id)}`);
-  if (s.sealed) relier({ scelles: `#/scelle/${encodeURIComponent(s.id)}` });
+  relier({ ...(s.sealed && { scelles: `#/scelle/${encodeURIComponent(s.id)}` }), ...(s.booster && { simulateur: `#/simulateur/${encodeURIComponent(s.id)}` }) });
   const compte = h('p', { class: 'nombre' });
   const barre = h('i');
   let filtre = 'toutes';
@@ -3033,11 +3034,12 @@ dialog.addEventListener('close', () => { if (modifiee) afficher(true); });
 
 // Onglets qui réunissent plusieurs pages : un choix en haut de page passe de l'une à l'autre.
 const VOLETS = {
-  catalogue: { series: 'Cartes', scelles: 'Items scellés' },
+  catalogue: { series: 'Cartes', scelles: 'Items scellés', simulateur: 'Simulateur' },
   collection: { collection: 'Cartes', 'collection-scelles': 'Items scellés', ouverts: 'Opening' },
   marche: { ventes: 'Ventes', panier: titrePanier, gradation: 'Gradation', statistiques: 'Statistiques' },
 };
-let jumelle = {}; // série ouverte : la même, côté cartes ou côté items scellés
+let jumelle = {}; // série ouverte : la même, côté cartes, items scellés ou simulateur
+const pageSimulateur = creerSimulateur({ h, api, choix, euros, pluriel, logo, image, numero, agrandir, outilsSeries, imageOu, detourer, adresse });
 const PARENTE = { '': 'series', serie: 'series', scelle: 'scelles', ouvrir: 'ouverts', photo: 'collection' };
 
 /** Marque l'onglet ouvert, qui rouvrira la même page, et renvoie le choix à poser en haut de page. */
@@ -3056,7 +3058,7 @@ let tour = 0;
 async function afficher(garder = false) {
   const moi = ++tour;
   const [, nom = 'series', arg = ''] = location.hash.split('/');
-  const pages = { series: pageSeries, serie: pageSerie, scelles: pageScelles, scelle: pageScelle, collection: pageCollection, 'collection-scelles': pageCollectionScelles, ouverts: pageOuverts, ouvrir: pageOuvrir, profil: pageProfil, photo: pagePhoto, gradation: pageGradation, ventes: pageVentes, panier: pagePanier, statistiques: pageStatistiques, reglages: pageReglages, recherche: pageRecherche };
+  const pages = { series: pageSeries, serie: pageSerie, scelles: pageScelles, scelle: pageScelle, simulateur: pageSimulateur, collection: pageCollection, 'collection-scelles': pageCollectionScelles, ouverts: pageOuverts, ouvrir: pageOuvrir, profil: pageProfil, photo: pagePhoto, gradation: pageGradation, ventes: pageVentes, panier: pagePanier, statistiques: pageStatistiques, reglages: pageReglages, recherche: pageRecherche };
   const haut = scrollY;
   let contenu;
   let autre = {};
@@ -3080,7 +3082,7 @@ async function suivre() {
   if (!retourEnCours) montrerRetour(etat.history);
   // Des nouveautés sont arrivées de l'autre appareil : la page les montre, sauf si une saisie est en cours.
   if (avant && etat.telephone && avant.telephone && etat.telephone.revision !== avant.telephone.revision) aRelire = true;
-  if (aRelire && !document.querySelector('dialog[open]') && !document.activeElement?.matches('input, textarea, select')) { aRelire = false; afficher(true); }
+  if (aRelire && !location.hash.startsWith('#/simulateur/') && !document.querySelector('dialog[open]') && !document.activeElement?.matches('input, textarea, select')) { aRelire = false; afficher(true); }
   montrerProfil();
   const j = etat.catalogJob;
   $('#bandeau').textContent = j ? `Téléchargement du catalogue${j.total ? ` : ${j.done} séries sur ${j.total}` : ''}. C’est plus long la première fois.` : etat.error ?? '';

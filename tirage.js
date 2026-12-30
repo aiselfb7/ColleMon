@@ -1,0 +1,171 @@
+// Ce que contient un booster et les chances d'y trouver chaque rareté.
+// Pokémon ne publie pas ces chances. Depuis Épée et Bouclier, elles viennent de comptages publics de milliers de boosters
+// (TCGplayer, PokéBeach, Evol Vault, Card Shop Live, Pullnomics) ; avant, ce sont des estimations de collectionneurs.
+
+const rare = (...noms) => (c) => noms.includes(c.rarity);
+const et = (...tests) => (c) => tests.every((t) => t(c));
+const rang = (c) => (/^\d+$/.test(c.number) ? Number(c.number) : null);
+const secrete = (c) => rang(c) !== null && c.official > 0 && rang(c) > c.official;
+const numero = (debut) => (c) => c.number.startsWith(debut);
+const nomme = (re) => (c) => re.test(c.name);
+const sauf = (t) => (c) => !t(c);
+const de = (id) => (c) => c.setId === id;
+
+const COMMUNE = rare('Commune');
+const PEU = rare('Peu Commune');
+const RARE = rare('Rare');
+const HOLO = rare('Rare Holo');
+const SECRETE = rare('Magnifique rare');
+const ORDINAIRE = rare('Commune', 'Peu Commune', 'Rare', 'Rare Holo');
+
+/** Une place du booster : `n` cartes, `chances` = [une sur combien, lesquelles, éclat de 1 à 3], `sinon` = la carte ordinaire de cette place. */
+const place = (n, sinon, chances = [], reverse = false) => ({ n, sinon, chances: chances.filter(Boolean), reverse });
+const base = (communes, peu) => [place(communes, COMMUNE), place(peu, PEU)];
+
+// --- Avant Épée et Bouclier ------------------------------------------------
+
+const brillante = nomme(/ brillant$/);
+const wotc = () => [...base(7, 3), place(1, RARE, [[36, et(HOLO, brillante), 3], [72, et(HOLO, secrete, sauf(brillante)), 3], [3, et(HOLO, sauf(secrete)), 1]])];
+const ecard = () => [...base(5, 2), place(1, ORDINAIRE, [], true), place(1, RARE, [[36, et(HOLO, secrete), 3], [36, et(HOLO, (c) => /^1[45]\d$/.test(c.number)), 3], [3, HOLO, 1]])];
+
+const etoile = nomme(/☆|★/);
+const exAncien = nomme(/ ex\b/);
+const ex = () => [...base(5, 2), place(1, et(ORDINAIRE, (c) => c.setId !== 'exu' && !etoile(c) && !exAncien(c)), [[12, de('exu'), 1]], true),
+  place(1, RARE, [[72, et(HOLO, etoile), 3], [36, et(HOLO, secrete, sauf(etoile)), 3], [6, et(HOLO, exAncien), 2], [4, et(HOLO, sauf(etoile), sauf(exAncien), sauf(secrete), sauf(de('exu'))), 1]])];
+
+const chrom = (c) => /^(SH|SL|AR|RT)/.test(c.number);
+const dp = () => [...base(5, 3), place(1, et(ORDINAIRE, sauf(chrom), sauf(secrete)), [], true),
+  place(1, RARE, [[36, et(rare('Rare Holo', 'Rare Holo LV.X', 'Rare'), (c) => chrom(c) || (secrete(c) && c.rarity !== 'Rare Holo LV.X')), 3], [18, et(rare('Rare Holo LV.X'), sauf(chrom)), 2], [3, et(HOLO, sauf(chrom), sauf(secrete)), 1]])];
+const hgss = () => [...base(5, 3), place(1, et(ORDINAIRE, sauf(chrom)), [], true),
+  place(1, RARE, [[108, rare('Ultra Rare'), 3], [18, rare('LÉGENDE'), 2], [12, rare('Rare Prime'), 2], [18, et(HOLO, chrom), 2], [3, et(HOLO, sauf(chrom)), 1]])];
+
+// Noir & Blanc : les EX ordinaires portent le symbole « rare holo ».
+const exMajuscule = nomme(/[- ]EX$/);
+const bw = () => [...base(5, 3), place(1, et(ORDINAIRE, sauf(exMajuscule)), [], true),
+  place(1, RARE, [[72, SECRETE, 3], [18, rare('Ultra Rare'), 2], [9, et(HOLO, exMajuscule), 1], [4, et(HOLO, sauf(exMajuscule)), 1]])];
+
+/** XY et Soleil et Lune : une même rareté pour les EX ou GX ordinaires et pour les cartes entièrement illustrées, rangées à la fin de la série. */
+function finDeSerie(cartes) {
+  const fin = Math.max(0, ...cartes.filter((c) => !rare('Ultra Rare', 'Magnifique rare')(c)).map((c) => rang(c) ?? 0));
+  return (c) => (rang(c) ?? 0) > fin;
+}
+const mega = nomme(/^M[- ]/);
+const radieuse = numero('RC'); // Générations : une carte de la Collection Radieuse par booster
+function xy(cartes) {
+  const pleine = finDeSerie(cartes);
+  const ultra = rare('Ultra Rare');
+  const collection = cartes.some(radieuse);
+  return [...base(5, 3).map((p) => ({ ...p, sinon: et(p.sinon, sauf(radieuse)) })), collection ? place(1, et(ORDINAIRE, radieuse), [[8, et(ultra, radieuse), 2]]) : place(1, ORDINAIRE, [], true),
+    place(1, et(RARE, sauf(radieuse)), [[72, SECRETE, 3], [18, et(ultra, pleine, sauf(radieuse)), 2], [18, et(ultra, mega, sauf(pleine), sauf(radieuse)), 2], [7, et(ultra, sauf(mega), sauf(pleine), sauf(radieuse)), 1], [5, HOLO, 1]])];
+}
+function sm(cartes) {
+  const pleine = finDeSerie(cartes);
+  const ultra = rare('Ultra Rare');
+  const gx = nomme(/-GX$/);
+  return [...base(5, 3), place(1, ORDINAIRE, [[58, et(de('sma'), SECRETE), 3], [9, et(de('sma'), rare('Shiny rare'), (c) => gx(c) || Number(c.number.slice(2)) > 80), 2], [5, et(de('sma'), rare('Shiny rare')), 1]], true),
+    place(1, RARE, [[43, et(SECRETE, sauf(de('sma'))), 3], [21, et(ultra, pleine), 2], [9, et(ultra, sauf(pleine)), 1], [6, HOLO, 1]])];
+}
+
+// --- Épée et Bouclier --------------------------------------------------------
+
+// v : V ; x : VMAX et VSTAR ; f : V et Dresseurs entièrement illustrés ; s : arc-en-ciel, dorées et illustrations alternatives ;
+// a : Magnifiques ; k : Radieuses ; g : galerie [holo, V et Dresseurs, dorées].
+const EB = { v: 8, x: 29, f: 27, s: 47 };
+const PAR_SERIE_EB = {
+  'swsh3.5': { v: 8, x: 25, f: 30, s: 50 },
+  swsh4: { v: 8, x: 23.5, f: 25, s: 41, a: 18.5 },
+  'swsh4.5': { v: 9, x: 19, f: 32, s: 91, a: 19 },
+  swsh6: { v: 9, x: 30, f: 23, s: 51 },
+  swsh7: { v: 9, x: 16.5, f: 26.5, s: 46 },
+  swsh8: { v: 11, x: 26.5, f: 26, s: 52 },
+  swsh9: { v: 7.5, x: 30, f: 19, s: 36, g: [13, 28, 111] },
+  swsh10: { v: 7.5, x: 29, f: 37, s: 51, k: 19.5, g: [12, 24, 111] },
+  'swsh10.5': { v: 8, x: 25, f: 30, s: 50, k: 12 },
+  swsh11: { v: 8.5, x: 20, f: 41, s: 44, k: 22, g: [12, 29, 111] },
+  swsh12: { v: 8.5, x: 24.5, f: 27, s: 46, k: 20, g: [12, 32, 111] },
+  'swsh12.5': { v: 8, x: 18.5, f: 30, s: 100, k: 26, g: [4.5, 9, 145] },
+};
+const galerie = (c) => /(tg|gg)$/.test(c.setId);
+const coffre = de('swsh4.5sv');
+const annexe = (c) => galerie(c) || coffre(c);
+function eb(cartes, id) {
+  const t = PAR_SERIE_EB[id] ?? EB;
+  const [h, u, or] = t.g ?? [];
+  return [...base(5, 3), place(1, et(ORDINAIRE, sauf(annexe)), [
+    [t.a, rare('Magnifique'), 2], [t.k, rare('Radieux Rare'), 1],
+    [or, et(galerie, SECRETE), 3], [u, et(galerie, sauf(SECRETE), sauf(HOLO)), 2], [h, et(galerie, HOLO), 1],
+    [156, et(coffre, SECRETE), 3], [39, rare('Shiny rare VMAX'), 2], [14, rare('Shiny rare V'), 2], [4, rare('Shiny rare'), 1],
+  ].filter(([n]) => n), true),
+  place(1, et(RARE, sauf(annexe)), [[t.s, et(SECRETE, sauf(annexe)), 3], [t.f, et(rare('Ultra Rare', 'Dresseur Full Art'), sauf(annexe)), 2], [t.x, et(rare('Holo Rare VMAX', 'Holo Rare VSTAR'), sauf(annexe)), 2], [t.v, et(rare('Holo Rare V'), sauf(annexe)), 1], [3, et(HOLO, sauf(annexe)), 0]])];
+}
+/** Célébrations : quatre cartes, toutes holo. */
+const celebrations = () => [place(2, HOLO), place(1, HOLO, [[50, SECRETE, 3], [30, rare('Ultra Rare'), 2], [12, rare('Holo Rare VMAX'), 2], [5, rare('Holo Rare V'), 1]]), place(1, HOLO, [[3.5, rare('Collection Classique'), 2]])];
+
+// --- Écarlate et Violet, Méga-Évolution --------------------------------------
+
+// [double rare, ultra rare, AR, SAR, hyper rare, HIGH-TECH]
+const EV = [6, 15, 13, 86, 139, 20];
+const PAR_SERIE_EV = {
+  sv01: [7, 15, 13, 32, 53], sv02: [7, 14, 12.5, 33, 50], sv03: [7, 15, 13, 30, 51], 'sv03.5': [8, 16, 12, 32, 51], sv04: [6.5, 14, 12.5, 49, 82],
+  'sv04.5': [6, 14.5, 13, 62, 90], sv05: [6, 14, 12.5, 80, 139, 20], sv06: [6, 15, 13, 86, 146, 20], 'sv06.5': [6, 28, 12, 57, 118, 20], sv07: [6, 15, 13, 90, 131, 20],
+  sv08: [6, 15, 13, 85, 189, 20], 'sv08.5': [6, 15, 13, 47, 170, 23], sv09: [5, 15, 11, 90, 131], sv10: [5, 15.6, 12, 94, 149],
+  'sv10.5b': [5, 17, 6, 80, 496], 'sv10.5w': [5, 17, 6, 80, 496],
+  me01: [4.8, 12.2, 9.2, 101, 1260], me02: [5, 12.4, 9.1, 80, 1260], 'me02.5': [5, 20.8, 8.9, 69, 540], me03: [5, 11.7, 9.1, 81, 1786],
+  me04: [4.9, 12.1, 9.4, 83, 956], me05: [4.8, 12, 9.1, 80, 1081], me06: [5, 12.5, 10, 85, 1185],
+};
+const ME = [5, 12, 9.2, 83, 1185];
+function ev(cartes, id) {
+  const [dr, ur, ar, sar, hr, ht] = PAR_SERIE_EV[id] ?? (id.startsWith('sv') ? EV : ME);
+  return [...base(4, 3), place(1, ORDINAIRE, [[12, rare('Chromatique ultra rare'), 2], [4, rare('Shiny rare'), 1], ht && [ht, rare('HIGH-TECH rare'), 1]], true),
+    place(1, ORDINAIRE, [[hr, rare('Hyper rare', 'Méga Hyper Rare', 'Rare Noir Blanc'), 3], [sar, rare('Illustration spéciale rare'), 3], [ar, rare('Illustration rare'), 2]], true),
+    place(1, rare('Rare', 'Rare Holo'), [[29, rare('Mega Attack Rare'), 3], [ur, rare('Ultra Rare'), 2], [dr, rare('Double rare'), 1]])];
+}
+/** 30e anniversaire : cinq cartes brillantes, dont toujours un Pikachu. */
+const trente = () => [place(2, COMMUNE), place(1, RARE, [[4, rare('Double rare'), 1]]), place(1, rare('Pikachu Rare')),
+  place(1, COMMUNE, [[3200, rare('RGB Rare'), 3], [117, rare('Futuristic Rare'), 3], [20, rare('Illustration spéciale rare'), 3], [10, de('30th-c'), 2], [5, rare('Illustration rare'), 2]])];
+
+// Petites séries à part.
+const PARTICULIERES = {
+  cel25: celebrations, '30th': trente,
+  dv1: () => [place(5, et(HOLO, sauf(secrete)), [[90, secrete, 3]])],
+  dc1: () => [...base(4, 2), place(1, RARE, [[12, rare('Ultra Rare'), 2]])],
+  det1: () => [place(2, COMMUNE), place(1, RARE), place(1, RARE, [[5, rare('Ultra Rare'), 2]])],
+};
+const EPOQUES = [[/^(base|neo)/, wotc], [/^ecard/, ecard], [/^ex\d/, ex], [/^(dp|pl)\d/, dp], [/^(hgss|col)/, hgss], [/^bw/, bw], [/^(xy|g1)/, xy], [/^sm/, sm], [/^swsh/, eb], [/^(sv|me)\d/, ev]];
+
+/** Les places d'un booster de cette série, avec les cartes possibles pour chacune, ou null si on ne sait pas le remplir. */
+export function booster(id, cartes) {
+  const recette = PARTICULIERES[id] ?? EPOQUES.find(([re]) => re.test(id))?.[1];
+  if (!recette) return null;
+  const jouables = cartes.filter((c) => !/^(sve|mee)$/.test(c.setId)); // l'énergie de base n'est pas comptée
+  const places = recette(jouables, id).map((p) => {
+    const ordinaires = jouables.filter(p.sinon);
+    const chances = p.chances.map(([sur, test, eclat]) => ({ sur, eclat, cartes: jouables.filter(test) })).filter((x) => x.cartes.length);
+    return { n: p.n, reverse: p.reverse, sinon: ordinaires.length ? ordinaires : jouables.filter(HOLO), chances }; // La Voie du Maître et Pokémon GO n'ont que des rares holo
+  });
+  return places.every((p) => p.sinon.length) ? places : null;
+}
+
+/** Séries dont on sait remplir un booster. */
+export const connue = (id) => Boolean(PARTICULIERES[id] ?? EPOQUES.some(([re]) => re.test(id)));
+
+/** Tire un booster : [{ carte, reverse, eclat, sur }], les plus belles en dernier. `hasard` rend un nombre entre 0 et 1. */
+export function tirer(places, hasard = Math.random) {
+  const sorties = new Set();
+  const une = (liste) => {
+    const neuves = liste.filter((c) => !sorties.has(c.id)); // pas deux fois la même carte dans un booster
+    const choisies = neuves.length ? neuves : liste;
+    const c = choisies[Math.floor(hasard() * choisies.length)];
+    sorties.add(c.id);
+    return c;
+  };
+  const tirages = places.flatMap((p) => Array.from({ length: p.n }, () => {
+    let u = hasard();
+    for (const x of p.chances) {
+      if (u < 1 / x.sur) return { carte: une(x.cartes), reverse: false, eclat: x.eclat, sur: x.sur };
+      u -= 1 / x.sur;
+    }
+    return { carte: une(p.sinon), reverse: p.reverse, eclat: 0, sur: 1 };
+  }));
+  return tirages.map((t, i) => ({ t, i })).sort((a, b) => a.t.eclat - b.t.eclat || a.i - b.i).map(({ t }) => t);
+}
