@@ -54,7 +54,7 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
   function photo(art, serie, taille) {
     const uni = () => h('span', { class: 'sachet-uni' }, logo(serie));
     if (!art?.photo.length) return uni();
-    const img = imageOu([...art[taille]], { draggable: 'false', class: 'attente', onload: (e) => e.target.classList.remove('attente'), ...(taille === 'large' && { loading: 'eager', style: `--petite:url("${art.photo[0]}")` }) }, (i) => i.replaceWith(uni())); // la petite photo patiente dessous
+    const img = imageOu([...art[taille]], { draggable: 'false', class: 'simu-attente', onload: (e) => e.target.classList.remove('simu-attente'), ...(taille === 'large' && { loading: 'eager', style: `--petite:url("${art.photo[0]}")` }) }, (i) => i.replaceWith(uni())); // la petite photo patiente dessous
     if (art.outline) detourer(img, art.outline);
     return img;
   }
@@ -184,7 +184,7 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
       const scene = h('div', { class: 'scene' }, h('span', { class: 'halo' }), pile);
       const poser = (t) => {
         const cachee = t.eclat > 0;
-        const corps = h('span', { class: 'corps' }, h('span', { class: 'recto' }, image(t.carte, 'high'), (cachee || t.reverse) && h('span', { class: 'reflet' })), h('span', { class: 'dos' }, logo(s)));
+        const corps = h('span', { class: 'corps' }, h('span', { class: 'face' }, image(t.carte, 'high'), (cachee || t.reverse) && h('span', { class: 'reflet' })), h('span', { class: 'dos' }, logo(s)));
         const el = h('button', { type: 'button', class: `tirage${cachee ? ' cachee' : ''}`, 'data-eclat': t.eclat }, corps);
         let x0 = null;
         let dx = 0;

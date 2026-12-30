@@ -924,7 +924,7 @@ td .note-gradee select { flex: none; }
 .sachet > .detouree, .illustrations .detouree { width: auto; height: 100%; aspect-ratio: var(--ratio); }
 .sachet > .detouree { height: 15.5rem; }
 .sachet > img:not(.detouree), .moitie > img:not(.detouree), .derriere > img:not(.detouree), .illustrations img:not(.detouree) { aspect-ratio: auto .55; }
-.attente { background: var(--petite, none) center / contain no-repeat, linear-gradient(100deg, var(--panneau), var(--haut) 45%, var(--panneau) 80%); }
+.simu-attente { background: var(--petite, none) center / contain no-repeat, linear-gradient(100deg, var(--panneau), var(--haut) 45%, var(--panneau) 80%); }
 .sachet-uni { display: grid; place-items: center; height: 100%; aspect-ratio: .55; padding: 12%; border-radius: 4px; background: linear-gradient(100deg, var(--haut), var(--trait-fort) 45%, var(--haut) 80%); }
 .sachet-uni .logo { width: 100%; height: auto; max-height: 45%; }
 
@@ -974,10 +974,10 @@ td .note-gradee select { flex: none; }
 .tirage.partie { inset: auto; height: var(--h); aspect-ratio: 245 / 337; max-width: 84vw; pointer-events: none; }
 .corps { position: absolute; inset: 0; transform: rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .5s cubic-bezier(.3, 1.3, .5, 1); }
 .tirage:hover:not(.cachee) .corps { transition-duration: .12s; }
-.cachee .recto, .tirage:not(.cachee) .dos { visibility: hidden; }
-.recto, .dos { position: absolute; inset: 0; border-radius: 4.6% / 3.4%; overflow: hidden; box-shadow: 0 10px 26px #0007; }
-.recto .visuel { height: 100%; border-radius: inherit; }
-.recto img { pointer-events: none; }
+.cachee .face, .tirage:not(.cachee) .dos { visibility: hidden; }
+.face, .dos { position: absolute; inset: 0; border-radius: 4.6% / 3.4%; overflow: hidden; box-shadow: 0 10px 26px #0007; }
+.face .visuel { height: 100%; border-radius: inherit; }
+.face img { pointer-events: none; }
 .dos { display: grid; place-items: center; padding: 14%; background: radial-gradient(circle at 50% 42%, var(--trait-fort), var(--haut) 62%, var(--entete)); box-shadow: 0 10px 26px #0007, inset 0 0 0 .55rem var(--entete), inset 0 0 0 .7rem var(--accent); }
 .dos .logo { width: 100%; height: auto; max-height: 40%; object-fit: contain; }
 .reflet { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: color-dodge; opacity: .5; background: linear-gradient(112deg, transparent 32%, #ff9ec855 42%, #fff6b066 48%, #9effd666 54%, #9ecbff55 60%, transparent 70%) var(--mx) 0 / 260% 100%; }
