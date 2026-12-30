@@ -11,7 +11,7 @@ const JOINT = .0022; // les facettes se chevauchent d'un pixel, sinon le jour pa
 const BOUTS = 9; // morceaux de la bande qu'on arrache
 const BIAIS = .34; // ses plis penchent : le coin déchiré se lève d'abord
 const COTE = [[0, .07], [.008, .1], [.016, .14], [.021, .18], [.021, .82], [.016, .86], [.008, .9], [0, .93]]; // les sertis dépassent, le corps se resserre
-const SILHOUETTE = [[0, 0], [1, 0], ...COTE.map(([x, y]) => [1 - x, y]), [1, 1], [0, 1], ...COTE.toReversed()];
+export const SILHOUETTE = [[0, 0], [1, 0], ...COTE.map(([x, y]) => [1 - x, y]), [1, 1], [0, 1], ...COTE.toReversed()];
 const PLACE = 'translate3d(calc(var(--l) * var(--x)), calc(var(--h) * var(--y)), 0)'; // celle d'un morceau posé à plat
 const VU = 'simulateur-paquet'; // l'indication de la première fois
 
@@ -160,9 +160,9 @@ export function creerPaquet({ h, photo, logo, animer, calme }) {
     };
   }
 
-  /** La première photo qui répond, avec ses proportions. */
+  /** La première photo qui répond, avec ses proportions. Celle d'un booster inventé peut être encore en train de se dessiner. */
   async function charger(adresses) {
-    for (const url of adresses) { const i = new Image(); i.src = url; try { await i.decode(); return { url, ratio: i.naturalWidth / i.naturalHeight }; } catch { /* la suivante */ } }
+    for await (const url of adresses) { const i = new Image(); i.src = url; try { await i.decode(); return { url, ratio: i.naturalWidth / i.naturalHeight }; } catch { /* la suivante */ } }
     return null;
   }
 

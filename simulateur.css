@@ -7,6 +7,7 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 .simu [data-eclat="1"] { --e: var(--e1); }
 .simu [data-eclat="2"] { --e: var(--e2); }
 .simu [data-eclat="3"] { --e: var(--e3); }
+.simu [data-eclat=gain] { --e: var(--hausse); } /* la chance d'être rentable */
 
 .simu .s-ambiance { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; -webkit-mask: linear-gradient(#000 35%, transparent 95%); mask: linear-gradient(#000 35%, transparent 95%); }
 .simu .s-ambiance img { width: 100%; height: 100%; object-fit: cover; opacity: .34; filter: blur(70px) saturate(1.5); transform: scale(1.25); }
@@ -64,11 +65,17 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 .simu .s-larges .s-objet > .visuel.article { height: 11.6rem; }
 .simu .s-larges .s-objet > .visuel.article > .detouree { width: min(100%, calc(11.6rem * var(--ratio))); }
 .simu .s-larges .s-objet > .visuel.article > .compose, .simu .s-larges .s-objet > .visuel.article > .emballage { width: auto; height: 100%; }
+/* Les boosters inventés : leurs pochettes portent un titre, il leur faut de la place. */
+@media (min-width: 701px) {
+  .simu .s-creations .s-planche { grid-template-columns: repeat(auto-fill, minmax(13.6rem, 1fr)); row-gap: 2.8rem; }
+  .simu .s-creations .s-objet { height: 19rem; }
+  .simu .s-creations .s-objet > :is(img, .s-place) { height: 18rem; }
+}
+.simu .s-place { height: 10rem; aspect-ratio: .546; }
 .simu .s-etiquette { display: grid; align-content: start; justify-items: center; gap: .1rem; padding: 1.1rem .7rem 0; }
 .simu .s-nom { font-weight: 600; line-height: 1.3; text-wrap: balance; }
 .simu .s-serie { color: var(--discret); font-size: .875rem; }
 .simu .s-prix { font-weight: 700; }
-.simu .s-cher { color: var(--discret); font-weight: 500; }
 .simu .s-attente { background: var(--petite, none) center / contain no-repeat, linear-gradient(100deg, var(--panneau), var(--haut) 45%, var(--panneau) 80%); }
 .simu img:not(.detouree).s-attente { aspect-ratio: .55; }
 .simu .s-uni { display: grid; place-items: center; height: 100%; aspect-ratio: .55; padding: 12%; border-radius: 4px; background: linear-gradient(100deg, var(--haut), var(--trait-fort) 45%, var(--haut) 80%); }
@@ -147,7 +154,6 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 .simu .s-cout { font-weight: 700; font-size: 1.15rem; white-space: nowrap; }
 .simu .s-aide { color: var(--discret); font-size: .9375rem; line-height: 1.45; }
 .simu .s-aide:empty { display: none; }
-.simu .s-ouvrir:disabled { opacity: 1; border-color: transparent; background: var(--haut); color: var(--encre); }
 .simu .s-lots { display: grid; gap: .8rem; margin: 0; padding: 0; list-style: none; }
 .simu .s-lots li { display: grid; grid-template-columns: 4.6rem 1fr; align-items: center; gap: 1rem; }
 .simu .s-lots li > :last-child { display: grid; line-height: 1.35; }
@@ -171,10 +177,10 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 .simu .s-barre { grid-column: 1 / -1; height: .5rem; border-radius: 1rem; background: color-mix(in srgb, var(--encre) 12%, transparent); overflow: hidden; }
 .simu .s-barre i { display: block; height: 100%; border-radius: inherit; background: var(--e); transition: width .45s cubic-bezier(.2, .7, .2, 1); }
 .simu .s-taux { grid-column: 1 / -1; color: var(--discret); font-size: .875rem; }
-.simu .s-visees { display: grid; grid-template-columns: repeat(5, 1fr); gap: .8rem; margin: 0; padding: 0; list-style: none; text-align: center; }
+.simu .s-visees { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .8rem; margin: 0; padding: 0; list-style: none; text-align: center; }
 .simu .s-visees li { display: grid; gap: .1rem; font-size: .875rem; }
 .simu .s-visees strong { margin-top: .35rem; font-size: 1rem; }
-.simu .s-visees li > :last-child { color: var(--discret); }
+.simu .s-visees li > span { color: var(--discret); }
 .simu .s-note { margin-top: 1.4rem; color: var(--discret); font-size: .8125rem; }
 .simu .s-carte { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; cursor: zoom-in; transition: transform .18s; }
 .simu .s-carte:hover { transform: translateY(-4px); }
@@ -250,6 +256,7 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 /* Le résultat */
 .simu .s-valeur .s-dieu { margin-left: .8em; font-size: .4em; vertical-align: .55em; }
 .simu .s-valeur { font: 780 clamp(2.4rem, 5vw, 3.6rem)/1.05 var(--titre); letter-spacing: -.035em; }
+.simu .s-ecart { margin-left: .55em; font-size: .5em; letter-spacing: -.02em; }
 .simu .s-bilan p + p { color: var(--discret); font-size: 1.1rem; }
 .simu .s-bilan-raretes { display: flex; flex-wrap: wrap; gap: 1rem 2.2rem; margin: 0; padding: 0; list-style: none; }
 .simu .s-bilan-raretes li { display: grid; grid-template-columns: auto 1fr; column-gap: .6rem; align-items: baseline; padding-left: .8rem; border-left: 4px solid var(--e); }
@@ -425,7 +432,7 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
   .simu .s-bourse span { font-size: .75rem; }
   .simu .s-long { display: none; }
   .simu .s-court { display: inline; }
-  .simu .s-nav { grid-row: 2; grid-column: 1 / -1; justify-self: stretch; justify-content: space-between; gap: .5rem; margin-top: .5rem; font-size: .9375rem; }
+  .simu .s-nav { grid-row: 2; grid-column: 1 / -1; justify-self: stretch; justify-content: space-between; gap: .4rem; margin-top: .5rem; font-size: min(.9375rem, 3.8vw); }
   .simu .s-ventes .s-boutons .bouton { flex: 1 1 100%; }
   .simu .s-seuil { flex: 1 1 100%; }
   .simu .s-fiche { width: 100vw; max-width: none; max-height: 88dvh; margin: auto 0 0; border-radius: 18px 18px 0 0; }
@@ -462,6 +469,7 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
   .simu .s-titre { font-size: 1.4rem; text-align: center; }
   .simu .s-titre .logo { height: 2.7rem; margin: auto; object-position: center; }
   .simu .s-logo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* le booster le dit déjà */
+  .simu .s-logo + .s-sous-titre { margin: 0; font-size: .9375rem; }
   .simu .s-cartes { --h: min(54vh, 118vw); }
   .simu .s-cartes > .s-dieu { --range: calc((var(--n) + 2) * .026); } /* 4 % de la largeur, quel que soit le nom */
   .simu .s-panneau { gap: 1.2rem; }

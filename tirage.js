@@ -189,15 +189,16 @@ export const connue = (id) => Boolean(PARTICULIERES[id] ?? EPOQUES.some(([re]) =
 /** Le God pack que donne le nombre `u`, entre 0 et 1, ou rien. */
 const miracle = (dieux, u) => dieux.find((d) => (u -= 1 / d.sur) < 0);
 
-/** Tire un booster : [{ carte, reverse, eclat, sur, source, dieu }], les plus belles en dernier. `dieu` : le God pack dont vient une belle carte, { nom, quoi, chance }. `hasard` rend un nombre entre 0 et 1. */
+/** Tire un booster : [{ carte, reverse, eclat, sur, source, dieu }], les plus belles en dernier. Dans un booster inventé, `parts` dit la part de chaque carte d'une chance ; ailleurs, elles se valent toutes. `dieu` : le God pack dont vient une belle carte, { nom, quoi, chance }. `hasard` rend un nombre entre 0 et 1. */
 export function tirer(places, hasard = Math.random) {
   const sorte = places.dieux?.length ? miracle(places.dieux, hasard()) : null;
   const dieu = sorte && { nom: sorte.nom, quoi: sorte.quoi, chance: sorte.chance }; // un nouveau à chaque booster : on sait où il commence
   const sorties = new Set();
-  const une = (liste) => {
-    const neuves = liste.filter((c) => !sorties.has(c.id)); // pas deux fois la même carte dans un booster
-    const choisies = neuves.length ? neuves : liste;
-    const c = choisies[Math.floor(hasard() * choisies.length)];
+  const une = (liste, parts = []) => {
+    const encore = liste.some((c) => !sorties.has(c.id));
+    const poids = liste.map((c, i) => (encore && sorties.has(c.id) ? 0 : parts[i] ?? 1)); // pas deux fois la même carte dans un booster
+    let u = hasard() * poids.reduce((n, x) => n + x, 0);
+    const c = liste[poids.findIndex((x) => (u -= x) < 0)] ?? liste[poids.findLastIndex((x) => x > 0)]; // un reste d'arrondi : la dernière
     sorties.add(c.id);
     return c;
   };
@@ -205,12 +206,38 @@ export function tirer(places, hasard = Math.random) {
     const ici = Array.from({ length: p.n }, () => {
       let u = hasard();
       for (const x of p.chances) {
-        if (u < 1 / x.sur) return { carte: une(x.cartes), reverse: false, eclat: x.eclat, sur: x.sur, source: x, ...(dieu && { dieu }) };
+        if (u < 1 / x.sur) return { carte: une(x.cartes, x.parts), reverse: false, eclat: x.eclat, sur: x.sur, source: x, ...(dieu && { dieu }) };
         u -= 1 / x.sur;
       }
       return { carte: une(p.sinon), reverse: p.reverse, eclat: 0, sur: 1 };
     });
-    return dieu ? ici.sort((a, b) => (a.carte.price?.amount ?? 0) - (b.carte.price?.amount ?? 0)) : ici; // la plus chère se garde pour la fin
+    return dieu || p.chances[0]?.parts ? ici.sort((a, b) => (a.carte.price?.amount ?? 0) - (b.carte.price?.amount ?? 0)) : ici; // la plus chère se garde pour la fin
   });
   return tirages.map((t, i) => ({ t, i })).sort((a, b) => a.t.eclat - b.t.eclat || a.i - b.i).map(({ t }) => t);
+}
+
+/**
+ * Chance que `combien` boosters inventés rapportent au moins leur prix, une fois leurs cartes vendues telles quelles.
+ * Toutes les possibilités s'additionnent sur une échelle : la case i dit la probabilité d'avoir sorti i crans d'argent. Au-delà du prix, on ne compte plus.
+ */
+export function rentable(places, prix, combien = 1, crans = 700) {
+  const cran = prix * combien / crans;
+  const ensemble = (a, b) => {
+    const r = new Float64Array(crans);
+    for (let i = 0; i < crans; i++) if (a[i]) for (let j = 0; i + j < crans; j++) r[i + j] += a[i] * b[j];
+    return r;
+  };
+  const fois = (un, n) => (n === 1 ? un : n % 2 ? ensemble(un, fois(un, n - 1)) : fois(ensemble(un, un), n / 2));
+  const booster = places.map((p) => {
+    const carte = new Float64Array(crans);
+    for (const x of p.chances) x.cartes.forEach((c, i) => {
+      const ou = c.price.amount / cran; // entre deux crans, elle se partage : la moyenne reste juste
+      const bas = Math.floor(ou);
+      const part = x.parts[i] / x.sur;
+      if (bas < crans) carte[bas] += part * (1 - ou + bas);
+      if (bas + 1 < crans) carte[bas + 1] += part * (ou - bas);
+    });
+    return fois(carte, p.n);
+  }).reduce(ensemble);
+  return Math.max(0, 1 - fois(booster, combien).reduce((n, x) => n + x, 0));
 }

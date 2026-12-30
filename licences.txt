@@ -5,8 +5,10 @@ jsQR : licence Apache 2.0, https://github.com/cozmo/jsQR
 fflate : licence MIT, © Arjun Barrett, https://github.com/101arrowz/fflate
 buffer : licence MIT, © Feross Aboukhadijeh, https://github.com/feross/buffer
 QR Code Generator : licence MIT, © Kazuhiko Arase, https://github.com/kazuhikoarase/qrcode-generator
+Lilita One, la police des boosters inventés : licence SIL OFL 1.1, © 2011 Juan Montoreano, https://fontsource.org/fonts/lilita-one
 
 Licence Apache 2.0 : https://www.apache.org/licenses/LICENSE-2.0
 Licence MIT : https://opensource.org/license/mit
+Licence SIL OFL 1.1 : https://openfontlicense.org
 
 ColleMon n’est ni affilié à Nintendo, Creatures, GAME FREAK ou The Pokémon Company, ni approuvé par eux.
