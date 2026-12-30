@@ -1,6 +1,6 @@
 import { AVATARS, borner, cadrer, dessinAvatar, fabriquerPhoto, glisser } from './avatars.js';
 import { boitier, svg } from './boitiers.js';
-import { dessinLogo, fabriquerIco, fabriquerImage, LOGOS } from './logos.js';
+import { adresseLogo, COULEURS, dessinLogo, fabriquerIco, fabriquerIcone, fabriquerImage, LOGO_MOBILE, logoValable, LOGOS } from './logos.js';
 import { bilanEnvoi, ligneEnvoi } from './envoi.js';
 import { infosDuJour } from './jour.js';
 import { composerImage, composerPage, enImage, oublier, parHuit } from './partage.js';
@@ -2576,7 +2576,6 @@ async function pageGradation(vue = '') {
     h('p', {}, potentiel ? 'Les cartes sorties depuis Écarlate et Violet qui rapportent au moins 50 € si PSA leur donne 10, que tu les aies ou non.' : 'Tes cartes loose qui prendraient le plus de valeur si PSA leur donnait 10.'), resume, zone];
 }
 
-const COULEURS = [['#ffc91f', 'Électrik'], ['#ff5a4f', 'Feu'], ['#ff9233', 'Combat'], ['#4fce7d', 'Plante'], ['#2dcfc0', 'Glace'], ['#4aa8ff', 'Eau'], ['#a98bff', 'Psy'], ['#ff7ab8', 'Fée'], ['#b4c0cd', 'Métal']];
 
 /** Les neuf couleurs et une couleur libre. */
 function nuancierCouleurs(valeur, poser) {
@@ -2592,8 +2591,19 @@ function nuancierCouleurs(valeur, poser) {
 const imageLogo = $('.marque img');
 const choixLogo = h('input', { type: 'file', accept: 'image/*', onchange: () => { const [f] = choixLogo.files; choixLogo.value = ''; if (f) changerLogo(f); } });
 
-/** Nouveau logo à partir d'une image, ou logo d'origine sans image. */
-const changerLogo = essayer(async (image) => {
+// Le téléphone garde son propre logo : il ne change pas celui du PC.
+const logoMobile = () => logoValable(localStorage.getItem('logo-mobile')) ?? LOGO_MOBILE;
+const montrerLogoMobile = () => { imageLogo.src = adresseLogo(logoMobile()); };
+if (MOBILE) montrerLogoMobile();
+
+/** Nouveau logo à partir d'une image, ou logo d'origine sans image. Sur le téléphone, `nom` désigne un des dessins. */
+const changerLogo = essayer(async (image, nom) => {
+  if (MOBILE) {
+    localStorage.setItem('logo-mobile', nom ?? (image ? await fabriquerIcone(image) : LOGO_MOBILE));
+    montrerLogoMobile();
+    annoncer('Logo changé dans l’appli.');
+    return afficher(true);
+  }
   const corps = image && await fabriquerIco(image);
   const r = await fetch('/api/logo', image ? { method: 'POST', headers: { 'Content-Type': 'image/x-icon' }, body: corps } : { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: '{}' })
     .catch(() => { throw new Error('L’application est arrêtée. Relance-la avec le raccourci « ColleMon ».'); });
@@ -2656,6 +2666,19 @@ async function liaisonTelephone(relire) {
   ];
 }
 
+/** L'iPhone fige l'icône de l'écran d'accueil à l'installation : la changer demande de réinstaller depuis Safari. */
+function iconeMobile() {
+  const perso = logoMobile().startsWith('data:');
+  const adresse = `${location.origin}${location.pathname}${perso ? '' : `?logo=${logoMobile()}`}`;
+  return h('section', { class: 'icone-mobile' }, h('h3', {}, 'Icône de l’écran d’accueil'),
+    h('p', {}, 'L’iPhone garde l’icône choisie à l’installation. Pour mettre celle-ci :'),
+    h('ol', { class: 'etapes' },
+      h('li', {}, h('a', { class: 'bouton', href: `x-safari-${adresse}` }, 'Ouvrir dans Safari'), h('p', { class: 'petit' }, 'Rien ne s’ouvre ? ', h('button', { class: 'lien', type: 'button', onclick: essayer(async () => { await navigator.clipboard.writeText(adresse); annoncer('Adresse copiée. Colle-la dans Safari.'); }) }, 'Copie l’adresse'), ' et colle-la dans Safari.')),
+      h('li', {}, perso ? 'Choisis à nouveau ton image, puis touche Partager et « Sur l’écran d’accueil ».' : 'Ton logo est déjà choisi : touche Partager, puis « Sur l’écran d’accueil ».'),
+      h('li', {}, 'Ouvre la nouvelle appli et scanne le code de liaison du PC. Quand ta collection est là, supprime l’ancienne.')),
+    etat.telephone?.unsent && h('p', { class: 'note' }, 'Attends avant de supprimer l’ancienne : tes derniers changements ne sont pas encore partis.'));
+}
+
 /** Réglages du téléphone. */
 function synchroMobile() {
   const t = etat.telephone;
@@ -2672,12 +2695,13 @@ async function pageReglages(ouvert) {
   await suivre();
   const v = etat.valo;
   const logos = h('div', { class: 'nuancier', role: 'group', 'aria-label': 'Logos proposés' });
-  const origine = imageLogo.getAttribute('src').startsWith('/api/logo') && h('button', { class: 'bouton', onclick: () => changerLogo() }, 'Remettre le logo d’origine');
+  const origine = (MOBILE ? logoMobile() !== LOGO_MOBILE : imageLogo.getAttribute('src').startsWith('/api/logo')) && h('button', { class: 'bouton', onclick: () => changerLogo() }, 'Remettre le logo d’origine');
   const dessinerLogos = () => logos.replaceChildren(...LOGOS.map(([id, nom]) => {
     const svg = dessinLogo(id, couleurChoisie());
     const dessin = h('span');
     dessin.innerHTML = svg;
-    return h('button', { type: 'button', onclick: () => changerLogo(new Blob([svg], { type: 'image/svg+xml' })) }, dessin, nom);
+    const mobile = `${id}-${couleurChoisie().slice(1)}`;
+    return h('button', { type: 'button', 'aria-pressed': MOBILE ? String(mobile === logoMobile()) : null, onclick: () => changerLogo(new Blob([svg], { type: 'image/svg+xml' }), mobile) }, dessin, nom);
   }));
   const nuancier = nuancierCouleurs(couleurChoisie(), (c) => { appliquerTheme(undefined, c); dessinerLogos(); });
   dessinerLogos();
@@ -2693,9 +2717,10 @@ async function pageReglages(ouvert) {
       nuancier),
     MOBILE ? rubrique('synchro', 'Synchronisation', 'Synchronisation', ...synchroMobile()) : rubrique('telephone', 'Mon téléphone', 'Mon téléphone', ...await liaisonTelephone(relire)),
     rubrique('logo', 'Logo', 'Logo',
-      h('p', {}, 'Il change dans l’application, dans la barre des tâches et sur les raccourcis. Les dessins prennent la couleur du thème.'),
+      h('p', {}, MOBILE ? 'Les dessins prennent la couleur choisie dans Apparence.' : 'Il change dans l’application, dans la barre des tâches et sur les raccourcis. Les dessins prennent la couleur du thème.'),
       logos,
-      h('div', { class: 'outils' }, h('button', { class: 'bouton', onclick: () => choixLogo.click() }, 'Choisir une image…'), origine)),
+      h('div', { class: 'outils' }, h('button', { class: 'bouton', onclick: () => choixLogo.click() }, 'Choisir une image…'), origine),
+      MOBILE && iconeMobile()),
     rubrique('ebay', 'Prix eBay et Vinted', 'Prix eBay et Vinted',
       v.hasKey
         ? [h('p', {}, v.message ?? 'Clé enregistrée.'),
@@ -2751,7 +2776,7 @@ async function pageReglages(ouvert) {
     rubrique('arreter', 'Arrêter l’application', 'Arrêter l’application',
       h('p', {}, 'Ta collection est enregistrée au fur et à mesure.'),
       h('button', { class: 'bouton', onclick: essayer(async () => { await api('POST', '/api/quitter'); clearInterval(minuteur); page.replaceChildren(h('div', { class: 'vide' }, h('h1', {}, 'Application arrêtée'), h('p', {}, 'Tu peux fermer cette fenêtre. Pour revenir, ouvre « ColleMon » sur le Bureau ou dans le menu Démarrer.'))); }) }, 'Arrêter')),
-  ].filter((r) => r && (!MOBILE || ['apparence', 'synchro', 'prix'].includes(r.id)));
+  ].filter((r) => r && (!MOBILE || ['apparence', 'logo', 'synchro', 'prix'].includes(r.id)));
   const vue = rubriques.find((r) => r.id === ouvert) ?? rubriques[0];
   return [h('h1', {}, 'Réglages'), h('div', { class: 'reglages' },
     h('nav', { 'aria-label': 'Réglages' }, rubriques.map((r) => h('a', { href: `#/reglages/${r.id}`, 'aria-current': r === vue ? 'page' : null }, r.nom))),

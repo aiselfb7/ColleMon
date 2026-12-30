@@ -12,9 +12,27 @@ export const DESSINS_LOGO = {
   lune: ['Lune', (a) => `<path d="M39 10a23 23 0 1 0 14 33A19 19 0 0 1 39 10z" fill="${a}"/><circle cx="46" cy="22" r="3.500" fill="${GRIS}"/>`],
   gemme: ['Gemme', (a) => `<path d="M20 12h24l11 14-23 28L9 26z" fill="${a}"/><path d="M9 26h46M20 12l5 14 7 28 7-28 5-14" fill="none" stroke="#222a35" stroke-width="2.500" stroke-linejoin="round"/>`],
 };
+export const COULEURS = [['#ffc91f', 'Électrik'], ['#ff5a4f', 'Feu'], ['#ff9233', 'Combat'], ['#4fce7d', 'Plante'], ['#2dcfc0', 'Glace'], ['#4aa8ff', 'Eau'], ['#a98bff', 'Psy'], ['#ff7ab8', 'Fée'], ['#b4c0cd', 'Métal']];
 export const LOGOS = Object.entries(DESSINS_LOGO).map(([id, [nom]]) => [id, nom]);
 
 export const dessinLogo = (id, couleur) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256"><rect x="1" y="1" width="62" height="62" rx="14" fill="#222a35" stroke="#465364" stroke-width="2"/>${DESSINS_LOGO[id][1](couleur)}</svg>`;
+
+/** Le même dessin jusqu'aux bords : l'iPhone arrondit les coins lui-même. */
+export const dessinIcone = (id, couleur, taille = 180) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${taille}" height="${taille}" style="display:block"><rect width="64" height="64" fill="#222a35"/>${DESSINS_LOGO[id][1](couleur)}</svg>`;
+
+// Sur le téléphone, un logo est noté « flamme-ffc91f », ou bien c'est une image entière (data:).
+export const LOGO_MOBILE = 'flamme-ffc91f';
+const lireLogo = (v) => { const [, id, c] = /^([a-z]+)-([0-9a-f]{6})$/.exec(v ?? '') ?? []; return DESSINS_LOGO[id] ? [id, `#${c}`] : null; };
+export const logoValable = (v) => (lireLogo(v) || /^data:image\/png;base64,[\w+/=]+$/.test(v ?? '') ? v : null);
+export const adresseLogo = (v) => { const l = lireLogo(v); return l ? `data:image/svg+xml,${encodeURIComponent(dessinLogo(...l))}` : v; };
+
+/** L'icône pour l'écran d'accueil : un fichier du site pour les couleurs proposées, sinon une image fabriquée ici. */
+export async function iconeAccueil(v) {
+  const l = lireLogo(v);
+  if (!l) return v;
+  if (COULEURS.some(([c]) => c === l[1])) return `icones/${v}.png`;
+  return fabriquerIcone(new Blob([dessinIcone(...l)], { type: 'image/svg+xml' }));
+}
 
 const TAILLES = [256, 128, 64, 48, 40, 36, 32, 30, 24, 20, 16];
 const toileDe = (taille) => Object.assign(document.createElement('canvas'), { width: taille, height: taille });
@@ -58,6 +76,19 @@ const enPng = async (toile) => {
 export async function fabriquerImage(blob) {
   const image = await ouvrirImage(blob);
   return enPng(placer(image, 192, transparente(image)));
+}
+
+/** Icône carrée pleine, en data:. Une image détourée garde une marge sur le fond des logos. */
+export async function fabriquerIcone(blob, taille = 180) {
+  const image = await ouvrirImage(blob);
+  const c = toileDe(taille).getContext('2d');
+  c.fillStyle = '#222a35';
+  c.fillRect(0, 0, taille, taille);
+  c.imageSmoothingQuality = 'high';
+  const [l, t] = [image.naturalWidth, image.naturalHeight];
+  const k = transparente(image) ? (taille * 0.8) / Math.max(l, t) : taille / Math.min(l, t);
+  c.drawImage(image, (taille - l * k) / 2, (taille - t * k) / 2, l * k, t * k);
+  return c.canvas.toDataURL('image/png');
 }
 
 /** Fichier .ico contenant l'image dans chaque taille, pour rester nette partout. */
