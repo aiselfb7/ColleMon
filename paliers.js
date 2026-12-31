@@ -1,4 +1,5 @@
 // Les paliers du simulateur : ce qu'on gagne en sortant des cartes différentes, et où on en est. Le serveur tient les règles et choisit les récompenses.
+import { montant } from './monnaie.js';
 import { REGIONS } from './pokemon.js';
 
 const FAMILLES = [['series', 'Séries'], ['pokemon', 'Pokémon'], ['regions', 'Générations'], ['general', 'Général']];
@@ -7,15 +8,12 @@ const RANGS = 12; // lignes montrées d'abord
 const SUITE = 24; // de plus à chaque « Voir plus »
 const REPERES = 6; // au plus, paliers dessinés sur une piste
 
-/** « 5 € », « 7,50 € » */
-export const montant = (n) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: Number.isInteger(n) ? 0 : 2 });
-
-/** « 3 cartes », « 12 Pokémon », « 2 PSA 10 », « 5 cartes très rares » */
-export const compter = (n, unite) => `${n.toLocaleString('fr-FR')}\u00a0${n > 1 ? unite.replace(/^(carte|booster)|rare$/g, '$&s') : unite}`;
+/** « 3 cartes », « 12 Pokémon », « 2 notes de 10 », « 5 cartes très rares » */
+export const compter = (n, unite) => `${n.toLocaleString('fr-FR')}\u00a0${n > 1 ? unite.replace(/^(carte|booster|note)|rare$/g, '$&s') : unite}`;
 
 const SORTES = { etb: 'un ETB', display: 'un display', tin: 'une boîte en métal', blister: 'un blister', deck: 'un deck', case: 'une case' };
 const serieDe = (r, famille) => (famille === 'serie' || /^divers/.test(r.set.id) ? '' : ` ${r.set.name}`); // le palier d'une série dit déjà son nom, et un article hors série n'en a pas
-/** Ce que donne un palier, dans une phrase : « 10 € », « 2 boosters Jungle », « un ETB ». */
+/** Ce que donne un palier, dans une phrase : « 10 C$ », « 2 boosters Jungle », « un ETB ». */
 export function gain(r, famille) {
   if (r.type === 'money') return montant(r.amount);
   if (r.type === 'booster') return (r.count > 1 ? compter(r.count, 'booster') : 'un booster') + serieDe(r, famille);
@@ -27,10 +25,10 @@ export function contenu(r, famille) {
   return `${gain(r, famille).replace(/^une? (.)/, (_, x) => x.toUpperCase())}, ${compter(r.product.count, 'booster')}`;
 }
 
-/** Les euros à récupérer. */
+/** Les ColleDollars à récupérer. */
 export const somme = (gagnes) => gagnes.reduce((n, g) => n + (g.reward.amount ?? 0), 0);
 
-/** Tout ce qui est gagné, en une phrase : « 23 €, 2 boosters et un ETB ». */
+/** Tout ce qui est gagné, en une phrase : « 23 C$, 2 boosters et un ETB ». */
 export function bilan(gagnes) {
   const boosters = gagnes.reduce((n, { reward: r }) => n + (r.type === 'booster' ? r.count : 0), 0);
   const articles = gagnes.filter((g) => g.reward.type === 'item');
@@ -44,12 +42,12 @@ const valeur = ({ reward: r }) => r.amount ?? r.value;
 /** Les plus belles récompenses d'abord. */
 export const plusBelles = (gagnes) => [...gagnes].sort((a, b) => valeur(b) - valeur(a));
 
-/** « Évolutions Prismatiques à 25 % », « Pikachu, 10 cartes », « 50 boosters ouverts », « Premier PSA 10 » */
+/** « Évolutions Prismatiques à 25 % », « Pikachu, 10 cartes », « 50 boosters ouverts », « Première note de 10 » */
 export function nomPalier({ id, family, title, label }) {
   const uni = label.replaceAll(' ', '\u00a0'); // ne se coupe pas en fin de ligne
   if (label.endsWith('%')) return `${title} à\u00a0${uni}`;
   if (family !== 'general') return `${title}, ${uni}`;
-  return label.replace('très ', 'très\u00a0').replace(/^1\s(?!\d)/, label.includes('carte') ? 'Première ' : 'Premier ') + (id.includes('boosters') ? ' ouverts' : id.includes('cartes') ? ' différentes' : '');
+  return label.replace('très ', 'très\u00a0').replace(/^1\s(?!\d)/, /carte|note/.test(label) ? 'Première ' : 'Premier ') + (id.includes('boosters') ? ' ouverts' : id.includes('cartes') ? ' différentes' : '');
 }
 
 export const prochain = (piste) => piste.steps.find((s) => s.state === 'todo');
@@ -121,7 +119,7 @@ export function creerPaliers({ h, api, choix, image, imageArticle, annoncer, pho
     piece.style.visibility = 'hidden';
   }
 
-  /** Récupère des euros (`ids`, ou tous), puis `ranger` met la page à jour. En cas de refus, `relire` la redemande au serveur ; s'il ne répond pas non plus, `rendre` laisse réessayer. */
+  /** Récupère des ColleDollars (`ids`, ou tous), puis `ranger` met la page à jour. En cas de refus, `relire` la redemande au serveur ; s'il ne répond pas non plus, `rendre` laisse réessayer. */
   async function prendre(ids, pieces, ranger, relire, rendre) {
     try {
       const r = await api('POST', '/api/simulateur/paliers', ids ? { ids } : {});
@@ -133,7 +131,7 @@ export function creerPaliers({ h, api, choix, image, imageArticle, annoncer, pho
     } catch (e) { annoncer(e.message); await relire().catch(rendre); }
   }
 
-  /** « Récupérer » pour des euros, « Ouvrir » pour un cadeau. */
+  /** « Récupérer » pour des ColleDollars, « Ouvrir » pour un cadeau. */
   const bouton = (g, classe, recuperer) => (g.reward.type === 'money'
     ? h('button', { type: 'button', class: classe, 'aria-label': `Récupérer ${montant(g.reward.amount)} : ${nomPalier(g)}`, onclick: recuperer }, 'Récupérer')
     : h('a', { class: classe, href: lien('cadeau', g.id), 'aria-label': `Ouvrir ${gain(g.reward, g.family)} : ${nomPalier(g)}` }, 'Ouvrir'));
@@ -159,7 +157,7 @@ export function creerPaliers({ h, api, choix, image, imageArticle, annoncer, pho
 
     /** L'étagère de ce qui est gagné. */
     function gagnes() {
-      const euros = d.ready.filter((g) => g.reward.type === 'money');
+      const argent = d.ready.filter((g) => g.reward.type === 'money');
       const vues = d.ready.slice(0, posees);
       const etagere = h('ul', { class: `s-etagere${vues.length < 4 ? ' s-peu' : ''}` });
       const recuperer = (partis, ids) => () => {
@@ -174,9 +172,9 @@ export function creerPaliers({ h, api, choix, image, imageArticle, annoncer, pho
           (boutons[ids ? Math.min(places[0], boutons.length - 1) : 0] ?? zone.querySelector('h1')).focus({ preventScroll: true }); // celui qui a pris la place
         }, relire, dessiner);
       };
-      etagere.append(...vues.map((g, i) => poser(g, bouton(g, i || euros.length > 1 ? 'bouton' : 'bouton fort', recuperer([g], [g.id]))))); // un seul bouton fort : tout récupérer, ou la plus belle
+      etagere.append(...vues.map((g, i) => poser(g, bouton(g, i || argent.length > 1 ? 'bouton' : 'bouton fort', recuperer([g], [g.id]))))); // un seul bouton fort : tout récupérer, ou la plus belle
       return h('section', { class: 's-gagnes' }, h('h1', { tabindex: -1 }, `Tu as gagné ${bilan(d.ready)}`),
-        euros.length > 1 && h('button', { type: 'button', class: 'bouton fort s-tout', onclick: recuperer(euros) }, `Tout récupérer, +${montant(somme(euros))}`), etagere,
+        argent.length > 1 && h('button', { type: 'button', class: 'bouton fort s-tout', onclick: recuperer(argent) }, `Tout récupérer, +${montant(somme(argent))}`), etagere,
         vues.length < d.ready.length && h('button', { type: 'button', class: 'lien', onclick: () => { posees += SUITE; dessiner(); zone.querySelectorAll('.s-gagne .bouton')[vues.length].focus({ preventScroll: true }); } }, voirPlus(d.ready.length - vues.length)));
     }
 
@@ -194,7 +192,7 @@ export function creerPaliers({ h, api, choix, image, imageArticle, annoncer, pho
     const promis = () => exemples([...d.general, ...d.regions]);
     const aOuvrir = () => h('a', { class: 'bouton fort s-tout', href: '#/simulateur' }, 'Choisir un booster');
     /** Rien d'ouvert encore : ce qu'on peut gagner. */
-    const accueil = () => h('section', { class: 's-gagnes' }, h('h1', {}, 'Des cadeaux à gagner'), h('p', { class: 's-bienvenue' }, 'Sors des cartes différentes : à chaque palier, tu gagnes des euros, des boosters ou un coffret.'), aOuvrir(),
+    const accueil = () => h('section', { class: 's-gagnes' }, h('h1', {}, 'Des cadeaux à gagner'), h('p', { class: 's-bienvenue' }, 'Sors des cartes différentes : à chaque palier, tu gagnes des ColleDollars, des boosters ou un coffret.'), aOuvrir(),
       h('ul', { class: 's-etagere s-peu' }, promis().map((g) => poser(g))));
 
     /** Où j'en suis, famille par famille. */

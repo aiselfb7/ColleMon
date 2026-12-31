@@ -7,6 +7,7 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 .simu [data-eclat="1"] { --e: var(--e1); }
 .simu [data-eclat="2"] { --e: var(--e2); }
 .simu [data-eclat="3"] { --e: var(--e3); }
+.simu [data-eclat="4"] { --e: var(--e3); }
 .simu [data-eclat=gain] { --e: var(--hausse); } /* la chance d'être rentable */
 
 .simu .s-ambiance { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; -webkit-mask: linear-gradient(#000 35%, transparent 95%); mask: linear-gradient(#000 35%, transparent 95%); }
@@ -231,6 +232,8 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 .simu [data-eclat="1"] .s-halo { opacity: .55; background: radial-gradient(closest-side, #bcd8ff, #7fb0ff66 48%, transparent 76%); }
 .simu [data-eclat="2"] .s-halo { opacity: .75; background: radial-gradient(closest-side, #f3dcff, #b478ff80 50%, transparent 80%); }
 .simu [data-eclat="3"] .s-halo { opacity: .9; background: radial-gradient(closest-side, #fff3c4, #ffc91f99 46%, transparent 78%), repeating-conic-gradient(#ffd85455 0 7deg, transparent 7deg 20deg); -webkit-mask: radial-gradient(closest-side, #000 60%, transparent); mask: radial-gradient(closest-side, #000 60%, transparent); }
+.simu [data-eclat="4"] .s-halo { opacity: 1; background: radial-gradient(closest-side, #fffbe6, #ffcf3cb0 38%, transparent 76%), repeating-conic-gradient(#ffd95a77 0 5deg, transparent 5deg 15deg); -webkit-mask: radial-gradient(closest-side, #000 45%, transparent); mask: radial-gradient(closest-side, #000 45%, transparent); }
+.simu [data-eclat="4"].s-devoilee .s-halo { animation: simu-rayons 26s linear infinite; }
 .simu [data-eclat="3"]:not(.s-devoilee) .s-halo { animation: simu-battre 1s ease-in-out infinite alternate; }
 .simu [data-eclat="3"].s-devoilee .s-halo { animation: simu-rayons 40s linear infinite; }
 @keyframes simu-battre { from { scale: .8; } to { scale: 1; } }
@@ -286,7 +289,7 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 .simu .s-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 1.8rem 1.3rem; width: 100%; margin: 0; padding: 0; list-style: none; }
 .simu .s-grille li { display: grid; align-content: start; justify-items: center; gap: .1rem; text-align: center; }
 .simu .s-grille .s-carte { margin-bottom: .6rem; }
-.simu .s-grille li[data-eclat="2"] .visuel, .simu .s-grille li[data-eclat="3"] .visuel { box-shadow: 0 0 0 3px var(--e), 0 0 1.6rem color-mix(in srgb, var(--e) 45%, transparent); }
+.simu .s-grille li[data-eclat="2"] .visuel, .simu .s-grille li:is([data-eclat="3"], [data-eclat="4"]) .visuel { box-shadow: 0 0 0 3px var(--e), 0 0 1.6rem color-mix(in srgb, var(--e) 45%, transparent); }
 .simu .s-grille .s-serie { display: flex; align-items: center; gap: .4rem; }
 .simu .s-grille .symbole-carte svg { display: block; height: .95rem; width: auto; }
 .simu .s-fois { position: absolute; right: .4rem; top: .4rem; min-width: 1.9rem; padding: .1rem .5rem; border-radius: 1rem; background: var(--entete); font-weight: 700; box-shadow: var(--ombre); }
@@ -319,13 +322,25 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 .simu .s-notes li { --e: color-mix(in srgb, var(--encre) 34%, transparent); display: grid; justify-items: center; gap: .4rem; min-width: 0; font-size: .875rem; font-weight: 600; white-space: nowrap; }
 .simu .s-notes li[data-eclat="1"] { --e: var(--e1); }
 .simu .s-notes li[data-eclat="2"] { --e: var(--e2); }
-.simu .s-notes li[data-eclat="3"] { --e: var(--e3); }
+.simu .s-notes li:is([data-eclat="3"], [data-eclat="4"]) { --e: var(--e3); }
 .simu .s-part { color: var(--discret); font-weight: 400; }
 .simu .s-colonne { display: grid; align-items: end; width: min(100%, 3.4rem); height: 6.4rem; }
 .simu .s-colonne i { display: block; border-radius: 7px 7px 2px 2px; background: linear-gradient(var(--e), color-mix(in srgb, var(--e) 55%, transparent)); transform-origin: 50% 100%; animation: simu-pousser .5s cubic-bezier(.2, .8, .3, 1) backwards; }
 .simu .s-notes li:nth-child(2) i { animation-delay: .05s; } .simu .s-notes li:nth-child(3) i { animation-delay: .1s; } .simu .s-notes li:nth-child(n + 4) i { animation-delay: .15s; }
 @keyframes simu-pousser { from { transform: scaleY(0); } }
 .simu .s-plaque { width: min(100%, 3.4rem); padding: .12rem 0 .16rem; border: 3px solid #dc2a3c; border-radius: 5px; background: #f6fbf8; color: #15171b; font: 800 1.2rem/1.25 var(--titre); }
+.simu .s-notes:not([data-house=PSA]) .s-plaque { border-color: #aab2bb; }
+.simu .s-notes .s-plaque[data-label=Gold] { border-color: #8f6a2c; background: linear-gradient(110deg, #b9893f, #e6c07a 55%, #b98a40); }
+.simu .s-notes .s-plaque[data-label=Black] { border-color: #b8975a; background: #0b0c0e; color: #fff; }
+.simu .s-notes .s-plaque[data-label=Perfect] { border-color: #2f86c0; background: linear-gradient(110deg, #5aa9d6, #cfe0ee 55%, #6fb2dc); }
+/* À qui l'envoyer : quatre sociétés, leur tarif. */
+.simu .s-societes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; margin-top: .9rem; }
+.simu .s-societes button { display: grid; justify-items: center; align-content: center; gap: .1rem; min-height: 3.6rem; padding: .4rem .2rem; border: 1px solid var(--trait-fort); border-radius: 11px; background: none; color: var(--encre); font: inherit; line-height: 1.15; text-align: center; cursor: pointer; }
+.simu .s-societes button:hover { background: var(--haut); }
+.simu .s-societes button b { font-weight: 750; }
+.simu .s-societes button span { color: var(--discret); font-size: .8125rem; }
+.simu .s-societes button[aria-pressed=true] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--haut); }
+.simu .s-legende { margin: -.3rem 0 1.1rem; color: var(--discret); font-size: .9375rem; }
 .simu .s-envoi { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
 .simu .s-gradation .bouton { padding: .7rem 1.3rem; border-radius: 12px; font-weight: 700; }
 
@@ -335,10 +350,82 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 .simu .s-colis { position: absolute; left: 14%; right: 14%; top: 30%; display: grid; justify-items: center; gap: calc(var(--k) * .6); padding: calc(var(--k) * 3) calc(var(--k) * 2); border: calc(var(--k) * 1) solid #dc2a3c; border-radius: calc(var(--k) * 1); background: #f8fbf9; color: #15171b; box-shadow: 0 calc(var(--k) * .4) calc(var(--k) * 1) #0004; font: 650 calc(var(--k) * 3.1)/1.2 var(--texte); rotate: -2deg; }
 .simu .s-colis b { font: italic 900 calc(var(--k) * 12)/1 Arial, Helvetica, sans-serif; letter-spacing: -.04em; color: #24408e; }
 .simu .s-colis i { color: #d3202f; }
+.simu .s-colis b.s-long-nom { font-size: calc(var(--k) * 7.6); letter-spacing: -.02em; }
+.simu .s-petit .s-colis b.s-long-nom { font-size: calc(var(--k) * 11); }
+.simu .s-colis[data-house=PCA] { border-color: #14171c; } .simu .s-colis[data-house=PCA] b { color: #14171c; }
+.simu .s-colis[data-house=CCC] { border-color: #15171b; } .simu .s-colis[data-house=CCC] b { color: #15171b; font-style: normal; }
+.simu .s-colis[data-house="Collect Aura"] { border-color: #3f8fc4; } .simu .s-colis[data-house="Collect Aura"] b { color: #22628f; font-style: normal; }
+.simu .s-colis[data-house=""] { border-color: #6b7280; } .simu .s-colis[data-house=""] b { color: #2b3038; font-style: normal; }
 .simu .s-tampon { position: absolute; left: 50%; bottom: 13%; translate: -50%; padding: calc(var(--k) * .8) calc(var(--k) * 2.4); border: calc(var(--k) * .6) solid; border-radius: calc(var(--k) * .8); color: #a32020; opacity: .72; font: 800 calc(var(--k) * 4.6)/1 var(--titre); rotate: 7deg; }
 .simu .s-petit { --h: 8.4rem; flex: none; }
 .simu .s-petit .s-colis { left: 10%; right: 10%; top: 33%; }
 .simu .s-petit .s-colis b { font-size: calc(var(--k) * 17); }
+
+/* L'examen : l'atelier du gradeur, toujours dans la pénombre. La scène a son propre repère, 900 sur 1000. */
+.simu .s-examen { --encre: #f4efe6; --discret: #b9ae9f; --trait: #ffffff1f; --trait-fort: #ffffff38; --haut: #ffffff14; position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #1a1613; color: var(--encre); overflow: hidden; }
+.simu .s-examen[open] { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
+.simu .s-examen:focus { outline: none; }
+.simu .s-entete { position: relative; z-index: 2; display: flex; align-items: center; gap: 1rem; min-height: 3.6rem; padding: calc(env(safe-area-inset-top, 0px) + .4rem) 4rem .4rem 1.2rem; }
+.simu .s-entete strong { margin-right: auto; font: 750 1.05rem/1.2 var(--titre); }
+.simu .s-entete .lien { padding: .6rem .3rem; color: var(--encre); font-weight: 650; }
+.simu .s-entete .s-fermer { top: calc(env(safe-area-inset-top, 0px) + .5rem); }
+.simu .s-atelier { position: relative; min-height: 0; overflow: hidden; }
+.simu .s-plateau { position: absolute; left: 0; top: 0; width: 900px; height: 1000px; transform-origin: 0 0; user-select: none; -webkit-user-select: none; }
+.simu .s-plateau > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.simu .s-porte { position: absolute; display: block; perspective: 1500px; }
+.simu .s-inspectee { position: absolute; inset: 0; display: block; filter: drop-shadow(0 16px 20px #000a); }
+.simu .s-cote { position: absolute; inset: 0; display: block; overflow: hidden; border-radius: 4.6% / 3.4%; background: #17191d; }
+.simu :is(.s-inspectee, .s-agrandie):not([data-cote=verso]) > .s-verso, .simu :is(.s-inspectee, .s-agrandie)[data-cote=verso] > .s-recto { visibility: hidden; }
+.simu .s-cote .s-image { position: absolute; inset: -1.6%; display: block; }
+.simu .s-cote .s-image .visuel { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
+.simu .s-cote .s-image img { width: 100%; height: 100%; object-fit: fill; }
+.simu .s-cote .s-dos { border-radius: 0; box-shadow: none; }
+.simu .s-calque { position: absolute; inset: 0; width: 100%; height: 100%; }
+.simu .s-cercle { position: absolute; left: 0; top: 0; display: block; border-radius: 50%; box-shadow: 0 0 0 13px #1b1e23, 0 0 0 16px #4a515b, 0 22px 34px 8px #000a; }
+.simu .s-verre-loupe { position: absolute; inset: 0; display: block; overflow: hidden; border-radius: 50%; background: #242d32; }
+.simu .s-verre-loupe::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 32% 24%, #ffffff3d, #fff0 34%), radial-gradient(circle, #0000 62%, #0007 100%); }
+.simu .s-agrandie { position: absolute; left: 0; top: 0; display: block; }
+.simu .s-eclairage { position: absolute; inset: -40% -60%; background: radial-gradient(38% 34% at 50% 62%, #0000 55%, #0b080699 100%); pointer-events: none; }
+.simu .s-gabarit { position: absolute; inset: 0; opacity: 0; transition: opacity .3s; }
+.simu .s-gabarit.s-visible { opacity: 1; }
+.simu .s-gabarit i { position: absolute; background: #4be3ff; box-shadow: 0 0 0 1px #003a46; }
+.simu .s-gabarit :is(.s-gauche, .s-droite) { top: -26px; bottom: -26px; width: 3px; }
+.simu .s-gabarit :is(.s-haut, .s-bas) { left: -26px; right: -26px; height: 3px; }
+.simu .s-gabarit .s-gauche { left: var(--large); } .simu .s-gabarit .s-droite { right: var(--large); }
+.simu .s-gabarit .s-haut { top: var(--long); } .simu .s-gabarit .s-bas { bottom: var(--long); }
+.simu .s-gabarit b { position: absolute; padding: 0 9px 3px; border-radius: 8px; background: #4be3ff; color: #00242c; font: 800 30px/1.2 var(--titre); }
+.simu .s-gabarit .s-gauche b { right: 9px; top: 45%; } .simu .s-gabarit .s-droite b { left: 9px; top: 45%; }
+.simu .s-gabarit .s-haut b { left: 50%; bottom: 9px; translate: -50%; } .simu .s-gabarit .s-bas b { left: 50%; top: 9px; translate: -50%; }
+.simu .s-compte-rendu { position: relative; z-index: 1; display: grid; gap: .8rem; align-content: start; min-height: 0; padding: 1rem 1.2rem calc(var(--bas-ecran, env(safe-area-inset-bottom, 0px)) + 1.1rem); background: #1a1613; }
+.simu .s-parole { min-height: 3em; max-width: 34rem; margin: 0; font-size: 1.125rem; line-height: 1.5; font-weight: 550; text-wrap: balance; }
+.simu .s-sous-notes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.simu .s-sous-notes li { --e: var(--discret); display: grid; gap: .1rem; padding: .5rem .2rem .55rem; border-top: 3px solid var(--trait-fort); text-align: center; transition: border-color .25s; }
+.simu .s-sous-notes li.s-faite { border-color: var(--e); }
+.simu .s-sous-notes li[data-eclat="1"] { --e: #6aa5ff; } .simu .s-sous-notes li[data-eclat="2"] { --e: #b07bff; } .simu .s-sous-notes li[data-eclat="3"] { --e: #ffc91f; }
+.simu .s-sous-notes span { color: var(--discret); font-size: .875rem; }
+.simu .s-sous-notes b { font: 800 1.45rem/1.15 var(--titre); letter-spacing: -.02em; white-space: nowrap; }
+.simu .s-sous-notes[data-mots] b { font-size: 1.05rem; line-height: 1.6; }
+.simu .s-suite:empty { display: none; }
+.simu .s-suite { display: grid; justify-items: start; gap: .7rem; min-height: 0; }
+.simu .s-suite .s-note-psa { font: 850 2.1rem/1.05 var(--titre); letter-spacing: -.035em; }
+.simu .s-suite .s-note-psa[data-eclat="0"] { color: var(--encre); } .simu .s-suite .s-note-psa[data-eclat="1"] { color: #8ab8ff; } .simu .s-suite .s-note-psa[data-eclat="2"] { color: #c9a2ff; }
+.simu .s-suite .bouton { justify-self: stretch; padding: .75rem 1.3rem; border-radius: 12px; font-weight: 700; }
+.simu .s-liste-defauts { display: flex; gap: .5rem; width: 100%; margin: 0; padding: 0 0 .3rem; overflow-x: auto; list-style: none; scrollbar-width: thin; }
+.simu .s-liste-defauts li { flex: none; }
+.simu .s-liste-defauts button { display: grid; gap: .1rem; width: 100%; height: 100%; padding: .5rem .8rem .55rem; border: 1px solid var(--trait-fort); border-radius: 11px; background: none; color: var(--encre); font: inherit; text-align: left; cursor: pointer; }
+.simu .s-liste-defauts button:hover { background: var(--haut); }
+.simu .s-liste-defauts button[aria-pressed=true] { border-color: #ffc91f; box-shadow: inset 0 0 0 1px #ffc91f; }
+.simu .s-liste-defauts span { color: var(--discret); font-size: .875rem; }
+@media (min-width: 900px) {
+  .simu .s-atelier::after { content: ""; position: absolute; inset: 0 0 0 auto; width: 9rem; background: linear-gradient(90deg, #1a161300, #1a1613); pointer-events: none; }
+  .simu .s-examen[open] { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 27rem; }
+  .simu .s-entete { grid-column: 1 / -1; }
+  .simu .s-compte-rendu { align-content: center; gap: 1.4rem; padding: 1rem 2.4rem 3rem .6rem; overflow-y: auto; }
+  .simu .s-parole { font-size: 1.4rem; line-height: 1.4; }
+  .simu .s-suite .s-note-psa { font-size: 2.7rem; }
+  .simu .s-liste-defauts { display: grid; overflow: visible; }
+  .simu .s-suite .bouton { justify-self: start; }
+}
 
 /* L'envoi */
 .simu .s-retour { position: relative; display: grid; justify-items: center; gap: 1.2rem; padding: 2rem; overflow: hidden; }
@@ -395,6 +482,9 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 .simu .s-dit .s-note-psa { font: 850 3.4rem/1 var(--titre); letter-spacing: -.04em; }
 .simu .s-note-psa[data-eclat="1"] { color: var(--e1); }
 .simu .s-note-psa[data-eclat="2"] { color: var(--e2); }
+.simu .s-note-psa[data-eclat="4"] { padding: .06em .32em .13em; border-radius: .2em; background: linear-gradient(105deg, #050506, #22242a 48%, #050506); color: #ffe08a; box-shadow: 0 0 0 .05em #c9a04e, 0 0 1em #ffc91f66; rotate: -2.5deg; }
+.simu .s-note-psa[data-eclat="4"][data-label=Gold] { background: linear-gradient(105deg, #b07a26, #e9c27a 45%, #fff0c4 52%, #d9a950 64%, #a8731f); color: #1f1404; box-shadow: 0 .08em .5em #0007; }
+.simu .s-note-psa[data-eclat="4"][data-label=Perfect] { background: linear-gradient(105deg, #1f6f9f, #4ba6d8 50%, #1f6f9f); color: #fff3b8; box-shadow: 0 0 0 .05em #ffd95a, 0 0 1em #6fc3ee88; }
 .simu .s-note-psa[data-eclat="3"] { padding: .04em .28em .1em; border-radius: .2em; background: linear-gradient(105deg, #f2ab00, #ffd23f 28%, #fff3c2 47%, #ffd23f 64%, #eca200); color: #2a1b00; rotate: -2.5deg; box-shadow: 0 .08em .4em #0006; }
 .simu .s-mention { margin-top: .2rem; font-weight: 700; font-size: 1.15rem; }
 .simu .s-dit { position: relative; display: grid; justify-items: center; gap: .5rem; align-content: start; text-align: center; }
@@ -534,9 +624,10 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
   .simu .s-retours > .s-dit h2:not(.s-note-psa) { font-size: 1.75rem; }
   .simu .s-dit .s-phrase { font-size: 1.05rem; }
   .simu .s-dit .s-note-psa { font-size: 2.6rem; }
+  .simu .s-dit .s-note-psa[data-eclat="4"] { font-size: min(2.1rem, 7.6vw); }
   .simu .s-retours > .s-dit { min-height: 8rem; }
   .simu .s-retours > .s-boutons { flex-wrap: nowrap; width: 100%; }
-  .simu .s-retours > .s-boutons .bouton { flex: 1; padding-inline: .6rem; }
+  .simu .s-retours > .s-boutons .bouton { flex: 1 1 auto; padding-inline: .5rem; font-size: min(1rem, 4vw); white-space: nowrap; }
   .simu .s-revenues { gap: 1.2rem; }
   .simu .s-retour { padding: 1.4rem 1.1rem calc(var(--bas-ecran, 0px) + 1.4rem); }
   .simu .s-support { --h: 38vh; }

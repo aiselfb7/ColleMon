@@ -1,12 +1,8 @@
 // Boîtiers de gradation dessinés d'après les vrais : PSA, CGC, BGS, SGC, PCA, CCC, Collect Aura et AFG.
 // Unités : le boîtier fait 1000 de large. Le numéro de certificat est inventé, mais toujours le même pour une même carte.
 
-export const svg = (tag, attrs, ...kids) => {
-  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
-  for (const [k, v] of Object.entries(attrs ?? {})) el.setAttribute(k, v);
-  el.append(...kids.flat().filter(Boolean));
-  return el;
-};
+import { svg } from './svg.js';
+export { svg };
 
 const NET = '"Segoe UI Variable Text", "Segoe UI", Arial, sans-serif';
 const ARIAL = 'Arial, Helvetica, sans-serif';
@@ -60,6 +56,7 @@ document.body.append(svg('svg', { width: 0, height: 0, style: 'position:absolute
   degrade('b-nuit', [[0, '#1d1e22'], [0.5, '#0d0e10'], [1, '#18191c']]),
   degrade('b-argent', [[0, '#f0f2f5'], [0.45, '#aab0b9'], [0.6, '#dfe3e8'], [1, '#b8bec7']]),
   degrade('b-or', [[0, '#c79a58'], [0.45, '#dcb87f'], [0.7, '#c4955a'], [1, '#b2844a']]),
+  degrade('b-lingot', [[0, '#b9893f'], [0.35, '#d8ab5e'], [0.55, '#e6c07a'], [1, '#b98a40']]),
   degrade('b-gris', [[0, '#c3c6ca'], [0.45, '#dfe1e4'], [1, '#aeb2b7']]),
   degrade('b-dore', [[0, '#d9c48a'], [0.5, '#8f7535'], [1, '#c9b071']]),
   degrade('b-ciel', [[0, '#5aa9d6'], [0.35, '#a9d3ea'], [0.6, '#cfe0ee'], [1, '#6fb2dc']]),
@@ -159,28 +156,35 @@ const MODELES = {
   PCA: {
     H: 1650, haut: 424, coque: { plastique: 'b-clair' }, etiquette: [84, 74, 832, 262],
     mention: (n) => ({ 10: 'Gem mint', 9.5: 'Neuf', 9: 'Near mint', 8: 'Exc. near mint', 7: 'Excellent' })[n] ?? '',
-    fond: () => [bloc(84, 74, 832, 262, '#edf1f2', { rx: 12 }), svg('path', { d: Array.from({ length: 7 }, (_, i) => `M84 ${190 + i * 22}q208-44 416-12t416-18`).join(''), fill: 'none', stroke: '#d5dddf', 'stroke-width': 7 }),
+    fond: (c) => (c.label === 'Black' ? [bloc(84, 74, 832, 262, 'url(#b-nuit)', { rx: 12, stroke: 'url(#b-dore)', 'stroke-width': 4 }), svg('path', { d: Array.from({ length: 7 }, (_, i) => `M84 ${190 + i * 22}q208-44 416-12t416-18`).join(''), fill: 'none', stroke: '#24262b', 'stroke-width': 7 }),
+      texte(500, 130, 'PCA', { taille: 54, style: 'italic 900', police: ARIAL, ancre: 'middle', couleur: 'url(#b-dore)', textLength: 140, lengthAdjust: 'spacingAndGlyphs' })]
+      : [bloc(84, 74, 832, 262, '#edf1f2', { rx: 12 }), svg('path', { d: Array.from({ length: 7 }, (_, i) => `M84 ${190 + i * 22}q208-44 416-12t416-18`).join(''), fill: 'none', stroke: '#d5dddf', 'stroke-width': 7 }),
       svg('path', { d: 'M84 124V86q0-12 12-12h808q12 0 12 12v38z', fill: '#b4bfc3' }), svg('path', { d: 'M358 74h284l-20 58q-5 14-20 14H398q-15 0-20-14z', fill: '#14171c', stroke: 'url(#b-dore)', 'stroke-width': 5 }),
-      texte(500, 126, 'PCA', { taille: 50, style: 'italic 900', police: ARIAL, ancre: 'middle', couleur: '#c6b27a', textLength: 128, lengthAdjust: 'spacingAndGlyphs' })],
+      texte(500, 126, 'PCA', { taille: 50, style: 'italic 900', police: ARIAL, ancre: 'middle', couleur: '#c6b27a', textLength: 128, lengthAdjust: 'spacingAndGlyphs' })]),
     fin: (c, m) => {
-      const t = { taille: 36, style: 'italic 700', police: ARIAL, couleur: '#1b2433', max: 500 };
-      return [bloc(122, 84, 160, 32, '#e8edef'), texte(202, 109, certificat(c.graine, 8), { taille: 27, style: '700', police: ARIAL, ancre: 'middle', couleur: '#1b2433' }),
+      const noir = c.label === 'Black';
+      const t = { taille: 36, style: 'italic 700', police: ARIAL, couleur: noir ? '#f3ead2' : '#1b2433', max: 500 };
+      return [!noir && bloc(122, 84, 160, 32, '#e8edef'), texte(202, 109, certificat(c.graine, 8), { taille: 27, style: '700', police: ARIAL, ancre: 'middle', couleur: noir ? '#a8987a' : '#1b2433' }),
         texte(112, 190, `${c.nom} FR`, { ...t, taille: 39, style: '700' }), texte(112, 246, `${c.numeroComplet} ${c.serie}`, t), texte(112, 300, c.annee, t),
-        svg('polygon', { points: etoile(768, 214, 92), fill: 'none', stroke: 'url(#b-dore)', 'stroke-width': 9, 'stroke-linejoin': 'miter' }), texte(768, 230, c.note, { ...t, taille: 42, ancre: 'middle', max: 74 }), texte(768, 322, m, { ...t, taille: 30, style: 'italic 500', ancre: 'middle', max: 240 })];
+        svg('polygon', { points: etoile(768, 214, 92), fill: noir ? 'url(#b-dore)' : 'none', stroke: 'url(#b-dore)', 'stroke-width': 9, 'stroke-linejoin': 'miter' }), texte(768, 230, c.note, noir ? { ...t, taille: 50, style: 'italic 900', couleur: '#0d0e10', ancre: 'middle', max: 92 } : { ...t, taille: 42, ancre: 'middle', max: 74 }), texte(768, 322, noir ? 'Collector' : m, { ...t, taille: 30, style: 'italic 500', ancre: 'middle', max: 240 })];
     },
   },
   CCC: {
     H: 1667, haut: 484, coque: { plastique: 'b-clair', creux: 'url(#b-nuit)', bord: 40 }, etiquette: [100, 104, 800, 246],
     mention: (n) => ({ 10: 'NEUF+', 9.5: 'NEUF+', 9: 'NEUF', 8.5: 'PROCHE DU NEUF', 8: 'EXC. - NM', 7: 'EXCELLENT' })[n] ?? '',
-    fond: () => [bloc(86, 90, 828, 274, 'none', { stroke: '#aeb5bd', 'stroke-width': 3 }), bloc(100, 104, 800, 246, '#eff4f5')],
+    // Le Gold Label : trois 10 et un 9,5. Le Black Label : quatre 10. Leur sigle et leur texte n'ont qu'une couleur.
+    fond: (c) => [bloc(86, 90, 828, 274, 'none', { stroke: '#aeb5bd', 'stroke-width': 3 }), bloc(100, 104, 800, 246, { Gold: 'url(#b-lingot)', Black: '#08090a' }[c.label] ?? '#eff4f5')],
     fin: (c, m) => {
-      const t = { taille: 29, style: '500', police: DIN, max: 380 };
+      const encre = c.label === 'Black' ? '#ffffff' : '#15171b';
+      const t = { taille: 29, style: '500', police: DIN, max: 380, couleur: encre };
       const trait = { fill: 'none', 'stroke-width': 17, 'stroke-linejoin': 'miter' };
-      return [svg('path', { d: 'M284 104v246M714 104v246', stroke: '#8d959c', 'stroke-width': 2 }),
-        svg('path', { d: 'M252 150h-66l-52 66 52 66h66', ...trait, stroke: '#15171b' }), svg('path', { d: 'M252 178h-52l-31 38 31 38h52', ...trait, stroke: '#2f7fc4', 'stroke-width': 13 }), svg('path', { d: 'M252 202h-38l-12 14 12 14h38', ...trait, stroke: '#d8362f', 'stroke-width': 11 }),
-        texte(193, 328, 'CCC GRADING', { taille: 27, style: '700', police: DIN, ancre: 'middle', max: 164 }),
+      const petit = { taille: 25, style: '700', police: DIN, couleur: encre };
+      return [svg('path', { d: 'M284 104v246M714 104v246', stroke: c.label ? encre : '#8d959c', 'stroke-opacity': c.label ? .55 : 1, 'stroke-width': 2 }),
+        svg('path', { d: 'M252 150h-66l-52 66 52 66h66', ...trait, stroke: encre }), svg('path', { d: 'M252 178h-52l-31 38 31 38h52', ...trait, stroke: c.label ? encre : '#2f7fc4', 'stroke-width': 13 }), svg('path', { d: 'M252 202h-38l-12 14 12 14h38', ...trait, stroke: c.label ? encre : '#d8362f', 'stroke-width': 11 }),
+        texte(193, 328, 'CCC GRADING', { taille: 27, style: '700', police: DIN, ancre: 'middle', max: 164, couleur: encre }),
+        c.sous && ['CENTRAGE', 'COINS', 'CÔTÉS', 'SURFACE'].flatMap((mot, i) => { const [x, y] = [i % 2 ? 516 : 302, i < 2 ? 306 : 338]; return [texte(x, y, mot, petit), texte(x + (i % 2 ? 182 : 186), y, String(c.sous[i]).replace('.', ','), { ...petit, ancre: 'end' })]; }),
         texte(302, 146, sansAccent(c.nom), t), texte(302, 182, sansAccent(`${c.serie} – ${c.numero}`), t), texte(302, 218, `${c.annee ? `${c.annee} – ` : ''}FR`, t), texte(302, 254, certificat(c.graine, 9), t),
-        texte(807, 254, c.note, { taille: 112, style: '500', police: DIN, ancre: 'middle' }), texte(807, 292, m, { taille: 29, style: '500', police: DIN, ancre: 'middle', max: 166 })];
+        texte(807, 254, c.note, { taille: 112, style: c.label ? '700' : '500', police: DIN, ancre: 'middle', couleur: encre }), texte(807, 292, c.label ? 'PARFAIT' : m, { couleur: encre, taille: 29, style: '500', police: DIN, ancre: 'middle', max: 166 })];
     },
   },
   'Collect Aura': {
@@ -193,7 +197,7 @@ const MODELES = {
       const ombre = { couleur: '#fff', stroke: '#22303d', 'stroke-width': 8, 'stroke-linejoin': 'round', 'paint-order': 'stroke' };
       const t = { taille: 40, style: '600', police: DIN, max: 520, ...ombre };
       return [texte(116, 138, c.nom, t), texte(116, 186, c.numeroComplet, t), texte(116, 234, c.serie, t), texte(116, 282, `${c.annee} FR`.trim(), t),
-        texte(804, 158, c.note, { ...t, taille: 98, ancre: 'middle' }), texte(804, 200, m, { ...t, taille: 33, ancre: 'middle', max: 190 }),
+        texte(804, 158, c.note, { ...t, taille: 98, ancre: 'middle', ...(c.label && { couleur: '#ffd95a' }) }), texte(804, 200, c.label || m, { ...t, taille: 33, ancre: 'middle', max: 190, ...(c.label && { couleur: '#ffd95a' }) }),
         svg('g', { fill: 'none', stroke: '#22303d', 'stroke-width': 13 }, svg('ellipse', { cx: 800, cy: 268, rx: 40, ry: 19, transform: 'rotate(-18 800 268)' }), svg('path', { d: 'M774 298l28-58 26 58' })),
         svg('g', { fill: 'none', stroke: '#fff', 'stroke-width': 7 }, svg('ellipse', { cx: 800, cy: 268, rx: 40, ry: 19, transform: 'rotate(-18 800 268)' }), svg('path', { d: 'M774 298l28-58 26 58' })),
         texte(804, 340, 'COLLECT AURA', { ...t, taille: 29, ancre: 'middle', max: 200 })];
@@ -231,13 +235,13 @@ const MODELES = {
 };
 document.querySelector('#b-givre').parentNode.append(degrade('b-aura', [[0, '#c6c7c9'], [0.5, '#a3a5a8'], [1, '#8d8f93']]));
 
-/** Le boîtier dessiné d'une carte gradée. `carte` est son image ; `numeroComplet`, son numéro tel qu'il est imprimé. */
+/** Le boîtier dessiné d'une carte gradée. `c.label` (Gold, Black, Perfect) et `c.sous`, ses quatre sous-notes, ne sont connus que dans le simulateur. `carte` est son image ; `numeroComplet`, son numéro tel qu'il est imprimé. */
 export function boitier(c, carte, numeroComplet) {
   const societe = MODELES[c.grader] ? c.grader : 'Autre';
   const m = MODELES[societe];
-  const valeur = Number(c.grade) || 0;
+  const valeur = parseFloat(c.grade) || 0;
   const infos = {
-    nom: c.name, serie: c.setName, numero: c.number, numeroComplet, annee: c.releaseDate?.slice(0, 4) ?? '', valeur,
+    nom: c.name, serie: c.setName, numero: c.number, numeroComplet, annee: c.releaseDate?.slice(0, 4) ?? '', valeur, label: c.label, sous: c.sous,
     note: c.grade ? (/^(PCA|CCC|Collect Aura|Autre)$/.test(societe) ? c.grade.replace('.', ',') : c.grade) : '?', graine: `${c.itemId ?? ''}/${c.cardId ?? c.id}`,
   };
   const [x, y, l, h] = m.etiquette;
@@ -249,6 +253,6 @@ export function boitier(c, carte, numeroComplet) {
   logement.className = 'logement';
   logement.append(carte);
   el.append(svg('svg', { viewBox: `0 0 1000 ${m.H}` }, coque(m.H, m.haut, m.coque), m.fond(infos), svg('g', { class: 'fin' }, m.fin(infos, m.mention(valeur))),
-    svg('g', { class: 'gros' }, bloc(x, y, l, h, societe === 'BGS' && valeur >= 9.5 ? '#d2aa6c' : '#f7f9fa'), texte(x + l / 2, y + h / 2 + 78, infos.note, { taille: 220, style: '800', ancre: 'middle' }))), logement);
+    svg('g', { class: 'gros' }, bloc(x, y, l, h, c.label === 'Gold' || (societe === 'BGS' && valeur >= 9.5) ? '#d2aa6c' : c.label === 'Black' ? '#0a0b0d' : '#f7f9fa'), texte(x + l / 2, y + h / 2 + 78, infos.note, { taille: 220, style: '800', ancre: 'middle', ...(c.label === 'Black' && { couleur: '#fff' }) }))), logement);
   return el;
 }

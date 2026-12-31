@@ -122,9 +122,10 @@ function ev(cartes, id) {
 }
 /** Une belle carte du booster 30e anniversaire : une sur combien. Les coffrets bugués ont les leurs (creations.js). */
 export const TRENTE = { rgb: 3200, futur: 117, sar: 20, reimpression: 10, ar: 5 };
-/** 30e anniversaire : cinq cartes brillantes, dont toujours un Pikachu. */
-const trente = (_, id, t = TRENTE) => [place(2, COMMUNE), place(1, RARE, [[4, rare('Double rare'), 1]]), place(1, rare('Pikachu Rare')),
-  place(1, COMMUNE, [[t.rgb, rare('RGB Rare'), 3], [t.futur, rare('Futuristic Rare'), 3], [t.sar, rare('Illustration spéciale rare'), 3], [t.reimpression, de('30th-c'), 2], [t.ar, rare('Illustration rare'), 2]])];
+/** 30e anniversaire : cinq cartes brillantes, toujours dans cet ordre : deux holo, une holo, une AR ou une réimpression, une holo, un ex ou une carte alternative, et un Pikachu pour finir. */
+const trente = (_, id, t = TRENTE) => [place(2, COMMUNE), place(1, COMMUNE, [[t.reimpression, de('30th-c'), 2], [t.ar, rare('Illustration rare'), 2]]),
+  place(1, RARE, [[t.rgb, rare('RGB Rare'), 3], [t.futur, rare('Futuristic Rare'), 3], [t.sar, rare('Illustration spéciale rare'), 3], [4, rare('Double rare'), 1]]), place(1, rare('Pikachu Rare'))];
+const ORDONNES = new Set(['30th']); // boosters dont chaque carte garde sa place
 
 // Petites séries à part.
 const PARTICULIERES = {
@@ -177,7 +178,7 @@ export function booster(id, cartes, taux) {
   for (const p of places) if (!p.sinon.length) p.sinon = jouables.filter(HOLO); // La Voie du Maître et Pokémon GO n'ont que des rares holo
   if (!complet(places)) return null;
   const dieux = (DIEUX.get(id) ?? []).flatMap(({ tirages, sur, ...d }) => tirages.map((t) => ({ ...d, chance: 1 / sur, sur: sur * tirages.length, places: remplir(t) })));
-  return Object.assign(places, { dieux: dieux.filter((d) => complet(d.places)) });
+  return Object.assign(places, { ordonne: ORDONNES.has(id), dieux: dieux.filter((d) => complet(d.places)) });
 }
 
 /** Tout ce qu'un booster peut être, et à quelle fréquence : [[part, places], …], l'ordinaire puis ses God packs. */
@@ -192,7 +193,7 @@ export const connue = (id) => Boolean(PARTICULIERES[id] ?? EPOQUES.some(([re]) =
 /** Le God pack que donne le nombre `u`, entre 0 et 1, ou rien. */
 const miracle = (dieux, u) => dieux.find((d) => (u -= 1 / d.sur) < 0);
 
-/** Tire un booster : [{ carte, reverse, eclat, sur, source, dieu }], les plus belles en dernier. Dans un booster inventé, `parts` dit la part de chaque carte d'une chance ; ailleurs, elles se valent toutes. `dieu` : le God pack dont vient une belle carte, { nom, quoi, chance }. `hasard` rend un nombre entre 0 et 1. */
+/** Tire un booster : [{ carte, reverse, eclat, sur, source, dieu }], les plus belles en dernier, sauf si l'ordre de ses places compte (`ordonne`). Dans un booster inventé, `parts` dit la part de chaque carte d'une chance ; ailleurs, elles se valent toutes. `dieu` : le God pack dont vient une belle carte, { nom, quoi, chance }. `hasard` rend un nombre entre 0 et 1. */
 export function tirer(places, hasard = Math.random) {
   const sorte = places.dieux?.length ? miracle(places.dieux, hasard()) : null;
   const dieu = sorte && { nom: sorte.nom, quoi: sorte.quoi, chance: sorte.chance }; // un nouveau à chaque booster : on sait où il commence
@@ -216,6 +217,7 @@ export function tirer(places, hasard = Math.random) {
     });
     return dieu || p.chances[0]?.parts ? ici.sort((a, b) => (a.carte.price?.amount ?? 0) - (b.carte.price?.amount ?? 0)) : ici; // la plus chère se garde pour la fin
   });
+  if (places.ordonne && !dieu) return tirages;
   return tirages.map((t, i) => ({ t, i })).sort((a, b) => a.t.eclat - b.t.eclat || a.i - b.i).map(({ t }) => t);
 }
 

@@ -1,10 +1,16 @@
-// La gradation du simulateur : l'envoi chez PSA, l'attente d'un quart d'heure, et les retours, qu'on découvre un par un en les faisant glisser vers le haut ou vers le bas.
+// La gradation du simulateur : l'envoi chez PSA, PCA, CCC ou Collect Aura, l'attente d'un quart d'heure, et les retours, qu'on découvre un par un en les faisant glisser vers le haut ou vers le bas.
 // La note est tirée par le serveur à l'envoi (serveur/jeu.js), qui ne la donne qu'une fois la carte revenue.
 
+import { SIGNE, dollars } from './monnaie.js';
+import { creerExamen } from './examen.js';
+import { eclatDe, lireNote, nomNote, rangNote } from './notes.js';
+export { eclatDe };
+
 /** Ce que veut dire chaque note. */
-const MENTIONS = { 10: 'Parfaite !', 9: 'Presque parfaite', 8: 'Très belle', 7: 'Quelques défauts', 6: 'Des défauts bien visibles', 5: 'Bien abîmée', 4: 'Elle a beaucoup vécu' };
-const FETES = { 10: { n: 150, force: 1, couleurs: ['#fff6cf', '#ffdf5e', '#ffc91f', '#f3a90c', '#ffffff'] }, 9: { n: 46, force: .72, couleurs: ['#f3dcff', '#c99bff', '#9b5cf0', '#ffffff'] } };
-export const eclatDe = (note) => ({ 10: 3, 9: 2, 8: 1 })[note] ?? 0;
+const MENTIONS = { 10: 'Parfaite !', 9.5: 'À un cheveu du 10', 9: 'Presque parfaite', 8.5: 'Très belle', 8: 'Très belle', 7: 'Quelques défauts', 6: 'Des défauts bien visibles', 5: 'Bien abîmée', 4: 'Elle a beaucoup vécu' };
+const LABELS = { Gold: 'Gold Label : trois 10 et un 9,5 !', Black: 'Black Label : quatre fois 10 !', Perfect: 'Perfect : quatre fois 10 !' };
+const mentionDe = (grade) => { const { valeur, label } = lireNote(grade); return LABELS[label] ?? MENTIONS[valeur]; };
+const FETES = { 4: { n: 230, force: 1.15, couleurs: ['#fffbe6', '#ffdf5e', '#ffc91f', '#ffffff', '#c9a04e'] }, 3: { n: 150, force: 1, couleurs: ['#fff6cf', '#ffdf5e', '#ffc91f', '#f3a90c', '#ffffff'] }, 2: { n: 46, force: .72, couleurs: ['#f3dcff', '#c99bff', '#9b5cf0', '#ffffff'] } };
 
 /** Où part ce qu'on lâche : vers le haut ou vers le bas dès un cinquième de sa hauteur, ou d'un petit coup sec (`v` en pixels par milliseconde) ; sinon il revient. */
 export function versDehors(dy, v, hauteur) {
@@ -19,31 +25,46 @@ export function chrono(ms) {
 }
 
 /** Un prix qui tient dans une colonne étroite. */
-export const prixCourt = (n) => (n < 10 ? n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }) : n < 10_000 ? `${Math.round(n).toLocaleString('fr-FR')} €` : `${(n / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} k€`);
+export const prixCourt = (n) => (n < 10 ? dollars(n) : n < 10_000 ? dollars(Math.round(n), 0) : `${(n / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })}\u00a0k${SIGNE}`);
 
-export function creerRetours({ h, api, image, euros, pluriel, pourcent, lien, noter, vendre, annoncer, animer, calme, enBoitier, possedee, franchis }) {
+export function creerRetours({ h, api, image, pluriel, pourcent, lien, noter, vendre, annoncer, animer, calme, enBoitier, possedee, franchis }) {
   const bouton = (texte, fort, faire) => { const b = h('button', { type: 'button', class: `bouton${fort ? ' fort' : ''}`, onclick: async () => { b.disabled = true; try { await faire(); } catch (e) { annoncer(e.message); } b.disabled = false; } }, texte); return b; };
-  const carton = (n) => [h('span', { class: 's-scotch' }), h('span', { class: 's-colis' }, h('b', {}, 'P', h('i', {}, 'S'), 'A'), h('span', {}, n > 1 ? `${n} cartes notées` : '1 carte notée')), h('span', { class: 's-tampon' }, 'Fragile')];
+  const examiner = creerExamen({ h, image, animer, calme });
+  /** L'étiquette d'un colis. Des cartes de plusieurs sociétés dans le même : elle ne dit que « Notées ». */
+  const etiquette = (societe, mot) => h('span', { class: 's-colis', 'data-house': societe }, h('b', { class: societe.length > 3 || !societe ? 's-long-nom' : '' }, ...(societe === 'PSA' ? ['P', h('i', {}, 'S'), 'A'] : [societe || 'Notées'])), mot && h('span', {}, mot));
+  const carton = (n, societe) => [h('span', { class: 's-scotch' }), etiquette(societe, n > 1 ? `${n} cartes notées` : '1 carte notée'), h('span', { class: 's-tampon' }, 'Fragile')];
+  const societeDe = (cartes) => { const s = new Set(cartes.map((c) => c.house ?? 'PSA')); return s.size === 1 ? [...s][0] : ''; };
 
   // --- L'envoi -------------------------------------------------------------------
 
-  /** Les chances de chaque note, en colonnes, et ce que la carte vaudrait. `d` : la fiche de la carte ; `valeur` : ce qu'elle vaut aujourd'hui. */
+  let choisie = 'PSA'; // la dernière société choisie
+  try { choisie = localStorage.getItem('simulateur-gradeur') ?? choisie; } catch { /* navigation privée */ }
+  const LEGENDES = { PCA: '10+ : le Black Label, quatre fois 10.', CCC: 'Doré : le Gold Label, trois 10 et un 9,5. Noir : le Black Label, quatre fois 10.', 'Collect Aura': 'Bleu : le 10 Perfect, quatre fois 10.' };
+  /** À qui l'envoyer, puis les chances de chaque note, en colonnes, et ce que la carte vaudrait. `d` : la fiche de la carte ; `valeur` : ce qu'elle vaut aujourd'hui ; `envoyer(société)`. */
   function volet(d, valeur, envoyer) {
-    const haut = Math.max(...d.odds.map((o) => o.p));
-    return h('section', { class: 's-gradation' }, h('h3', {}, 'La faire noter par PSA'),
-      h('ul', { class: 's-notes', style: `--n:${d.odds.length}` }, d.odds.map((o) => h('li', { 'data-eclat': eclatDe(o.grade), 'aria-label': `PSA ${o.grade} : ${pourcent(o.p)}, ${euros(o.value)}` },
+    const detail = h('div', {});
+    const boutons = d.houses.map((x) => h('button', { type: 'button', onclick: () => { choisie = x.house; try { localStorage.setItem('simulateur-gradeur', choisie); } catch { /* navigation privée */ } montrer(); } }, h('b', {}, x.house), h('span', { class: 'nombre' }, dollars(x.fee))));
+    function montrer() {
+      const { house, fee, odds } = d.houses.find((x) => x.house === choisie) ?? d.houses[0];
+      boutons.forEach((b, i) => b.setAttribute('aria-pressed', String(d.houses[i].house === house)));
+      const haut = Math.max(...odds.map((o) => o.p));
+      detail.replaceChildren(h('ul', { class: 's-notes', 'data-house': house, style: `--n:${odds.length}` }, odds.map((o) => { const { note, label } = lireNote(o.grade); return h('li', { 'data-eclat': eclatDe(o.grade), 'aria-label': `${nomNote(o.grade)} : ${pourcent(o.p)}, ${dollars(o.value)}` },
         h('span', { class: 's-part nombre' }, pourcent(o.p)), h('span', { class: 's-colonne' }, h('i', { style: `height:${Math.max(3, o.p / haut * 100)}%` })),
-        h('b', { class: 's-plaque nombre' }, o.grade), h('span', { class: `nombre ${o.value >= valeur ? 's-plus' : 's-moins'}` }, prixCourt(o.value))))),
-      h('div', { class: 's-envoi' }, bouton(`Envoyer chez PSA, ${euros(d.fee)}`, false, envoyer), h('span', { class: 's-serie' }, 'Retour dans 15 minutes')));
+        h('b', { class: 's-plaque nombre', 'data-label': label }, note.replace('.', ',')), h('span', { class: `nombre ${o.value >= valeur ? 's-plus' : 's-moins'}` }, prixCourt(o.value))); })),
+      LEGENDES[house] ? h('p', { class: 's-legende' }, LEGENDES[house]) : '',
+      h('div', { class: 's-envoi' }, bouton(`Envoyer chez ${house}, ${dollars(fee)}`, false, () => envoyer(house)), h('span', { class: 's-serie' }, 'Retour dans 15 minutes')));
+    }
+    montrer();
+    return h('section', { class: 's-gradation' }, h('h3', {}, 'La faire noter'), h('div', { class: 's-societes', role: 'group', 'aria-label': 'Société de gradation' }, boutons), detail);
   }
 
   /** La carte glisse dans son carton, et le carton s'en va. */
-  async function partir(scene, carte, due, fermer) {
-    const colis = h('span', { class: 's-carton' }, carton(0).filter((x) => !x.classList.contains('s-colis')), h('span', { class: 's-colis' }, h('b', {}, 'P', h('i', {}, 'S'), 'A'), h('span', {}, 'À noter')));
+  async function partir(scene, carte, due, societe, fermer) {
+    const colis = h('span', { class: 's-carton' }, carton(0, societe).filter((x) => !x.classList.contains('s-colis')), etiquette(societe, 'À noter'));
     const objet = h('span', { class: 's-paquet-psa' }, h('span', { class: 's-dedans-psa' }, carte), colis);
     const reste = h('strong', { class: 'nombre s-chrono' }, chrono(due - Date.now()));
     const ok = h('button', { type: 'button', class: 'bouton fort', onclick: fermer }, 'D’accord');
-    const texte = h('div', { class: 's-dit', role: 'status' }, h('h2', {}, 'Partie chez PSA'), h('p', { class: 's-phrase' }, 'Sa note t’attend dans ', reste), h('p', { class: 's-serie' }, 'Tu peux fermer ColleMon en attendant.'), ok);
+    const texte = h('div', { class: 's-dit', role: 'status' }, h('h2', {}, `Partie chez ${societe}`), h('p', { class: 's-phrase' }, 'Sa note t’attend dans ', reste), h('p', { class: 's-serie' }, 'Tu peux fermer ColleMon en attendant.'), ok);
     const place = h('div', { class: 's-support' }, objet);
     scene.replaceChildren(h('div', { class: 's-retour' }, place, texte));
     scene.scrollTop = 0;
@@ -57,7 +78,7 @@ export function creerRetours({ h, api, image, euros, pluriel, pourcent, lien, no
       await animer(objet, [{ transform: 'none' }, { transform: 'translateY(5%) scale(.97)', offset: .28 }, { transform: 'translate(22%, -135%) rotate(9deg) scale(.7)', opacity: 0 }], { duration: 720, easing: 'cubic-bezier(.5,0,.6,1)' });
     }
     objet.remove();
-    place.append(h('span', { class: 's-parti', 'aria-hidden': 'true' }, h('span', { class: 's-carton s-petit' }, carton(0)[0], h('span', { class: 's-colis' }, h('b', {}, 'P', h('i', {}, 'S'), 'A')))));
+    place.append(h('span', { class: 's-parti', 'aria-hidden': 'true' }, h('span', { class: 's-carton s-petit' }, carton(0, societe)[0], etiquette(societe))));
     place.classList.add('s-vide');
     animer(place, [{ transform: 'translateY(1rem) scale(.9)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 350 });
     ok.focus({ preventScroll: true });
@@ -65,14 +86,14 @@ export function creerRetours({ h, api, image, euros, pluriel, pourcent, lien, no
 
   // --- L'attente -----------------------------------------------------------------
 
-  /** En haut de « Mes cartes » : ce qui est revenu, puis ce qui est encore chez PSA. Une carte reprend ses couleurs à mesure que son retour approche. */
+  /** En haut de « Mes cartes » : ce qui est revenu, puis ce qui est encore chez les gradeurs. Une carte reprend ses couleurs à mesure que son retour approche. */
   function bandeau({ ready, waiting, duration }, relire) {
     if (!ready.length && !waiting.length) return null;
-    const attentes = waiting.map((c) => { const temps = h('strong', { class: 'nombre' }); return { c, temps, el: h('li', { title: c.name }, h('span', { class: 's-attendue' }, image(c, 'low'), h('span', { class: 's-couleurs' }, image(c, 'low'))), temps) }; });
+    const attentes = waiting.map((c) => { const temps = h('strong', { class: 'nombre' }); return { c, temps, el: h('li', { title: `${c.name}, chez ${c.house ?? 'PSA'}` }, h('span', { class: 's-attendue' }, image(c, 'low'), h('span', { class: 's-couleurs' }, image(c, 'low'))), temps, !societeDe(waiting) && h('span', { class: 's-serie' }, c.house)) }; });
     const el = h('section', { class: 's-chez-psa' },
-      ready.length > 0 && h('div', { class: 's-revenues' }, h('a', { class: 's-carton s-petit', href: lien('retours'), tabindex: -1, 'aria-hidden': 'true' }, carton(0)[0], h('span', { class: 's-colis' }, h('b', {}, 'P', h('i', {}, 'S'), 'A')), ready.length > 1 && h('span', { class: 's-fois nombre' }, String(ready.length))),
+      ready.length > 0 && h('div', { class: 's-revenues' }, h('a', { class: 's-carton s-petit', href: lien('retours'), tabindex: -1, 'aria-hidden': 'true' }, carton(0, '')[0], etiquette(societeDe(ready)), ready.length > 1 && h('span', { class: 's-fois nombre' }, String(ready.length))),
         h('div', {}, h('h2', {}, ready.length > 1 ? `${ready.length} cartes sont revenues` : 'Une carte est revenue'), h('a', { class: 'bouton fort', href: lien('retours') }, ready.length > 1 ? 'Découvrir leurs notes' : 'Découvrir sa note'))),
-      waiting.length > 0 && h('div', { class: 's-encours' }, h('h2', {}, 'Chez PSA'), h('ul', {}, attentes.map((a) => a.el))));
+      waiting.length > 0 && h('div', { class: 's-encours' }, h('h2', {}, societeDe(waiting) ? `Chez ${societeDe(waiting)}` : 'Chez les gradeurs'), h('ul', {}, attentes.map((a) => a.el))));
     const compter = () => { for (const { c, temps, el: li } of attentes) { const reste = c.due - Date.now(); temps.textContent = chrono(Math.min(reste, duration)); li.style.setProperty('--fait', Math.max(0, Math.min(1, 1 - reste / duration)).toFixed(3)); } };
     compter();
     const tic = setInterval(() => {
@@ -86,7 +107,7 @@ export function creerRetours({ h, api, image, euros, pluriel, pourcent, lien, no
 
   /** Des éclats de lumière partent de derrière le boîtier, puis retombent. */
   function feter(zone, pile, note) {
-    const fete = FETES[note];
+    const fete = FETES[eclatDe(note)];
     if (!fete || calme()) return;
     const toile = h('canvas', { class: 's-feux', 'aria-hidden': 'true' });
     zone.append(toile);
@@ -129,13 +150,13 @@ export function creerRetours({ h, api, image, euros, pluriel, pourcent, lien, no
 
   /** Le boîtier réagit à sa note : un 10 bondit dans un éclat d'or, une mauvaise note vacille. */
   function reagir(corps, note) {
-    const eclat = eclatDe(note);
+    const eclat = Math.min(3, eclatDe(note));
     if (eclat) animer(corps.querySelector('.s-lueur'), [{ transform: 'translateX(-130%) skewX(-18deg)', opacity: 1 }, { transform: 'translateX(230%) skewX(-18deg)', opacity: 1 }], { duration: eclat === 3 ? 900 : 1100, delay: 120, easing: 'ease-in-out', iterations: eclat === 3 ? 2 : 1, fill: 'backwards' });
     const gestes = {
       3: [[{ transform: 'none' }, { transform: 'scale(.94)', offset: .12 }, { transform: 'translateY(-4%) scale(1.09) rotateY(14deg)', offset: .38 }, { transform: 'translateY(-2%) scale(1.06) rotateY(-10deg)', offset: .64 }, { transform: 'none' }], 1150],
       2: [[{ transform: 'none' }, { transform: 'translateY(-2.5%) scale(1.045) rotateY(8deg)', offset: .4 }, { transform: 'none' }], 760],
       1: [[{ transform: 'none' }, { transform: 'translateY(-1.5%) scale(1.02)', offset: .4 }, { transform: 'none' }], 520],
-      0: Number(note) >= 7 ? [[{ transform: 'none' }, { transform: 'translateY(1%)', offset: .5 }, { transform: 'none' }], 420]
+      0: lireNote(note).valeur >= 7 ? [[{ transform: 'none' }, { transform: 'translateY(1%)', offset: .5 }, { transform: 'none' }], 420]
         : [[{ transform: 'none' }, { transform: 'rotate(-2.6deg) translateX(-1.5%)', offset: .16 }, { transform: 'rotate(2.2deg) translateX(1.4%)', offset: .34 }, { transform: 'rotate(-1.4deg)', offset: .52 }, { transform: 'translateY(2.5%) rotate(.8deg)', offset: .74 }, { transform: 'none' }], 820],
     }[eclat];
     animer(corps, gestes[0], { duration: gestes[1], easing: 'ease-in-out', fill: 'none' });
@@ -143,11 +164,11 @@ export function creerRetours({ h, api, image, euros, pluriel, pourcent, lien, no
 
   /** Un prix qui monte ou descend jusqu'à sa nouvelle valeur. */
   function rouler(el, de, a) {
-    if (calme()) { el.textContent = euros(a); return; }
+    if (calme()) { el.textContent = dollars(a); return; }
     const debut = performance.now();
     const pas = (t) => {
       const k = Math.max(0, Math.min(1, (t - debut) / 900));
-      el.textContent = euros(k === 1 ? a : de + (a - de) * (1 - (1 - k) ** 3));
+      el.textContent = dollars(k === 1 ? a : de + (a - de) * (1 - (1 - k) ** 3));
       if (k < 1 && el.isConnected) requestAnimationFrame(pas);
     };
     pas(debut);
@@ -205,7 +226,7 @@ export function creerRetours({ h, api, image, euros, pluriel, pourcent, lien, no
       el.addEventListener('keydown', (e) => { const vers = { ArrowUp: 'haut', ArrowDown: 'bas' }[e.key]; if (vers && el === dessus) { e.preventDefault(); avancer(vers); } });
       return el;
     }
-    const boitier = (c) => c && objet(h('span', { class: 's-tenu' }, enBoitier(c, 'zoom'), h('span', { class: 's-verre' }, h('span', { class: 's-lueur' }))), 's-boitier-psa', `${c.name}, PSA ${c.grade}`);
+    const boitier = (c) => c && objet(h('span', { class: 's-tenu' }, enBoitier(c, 'zoom'), h('span', { class: 's-verre' }, h('span', { class: 's-lueur' }))), 's-boitier-psa', `${c.name}, ${nomNote(c.grade)}`);
 
     /** Ce qui est dessus s'en va ; ce qui était dessous se découvre. D'un simple appui, il part lentement : la note arrive en dernier. */
     function avancer(vers = 'haut', dy = null) {
@@ -244,18 +265,18 @@ export function creerRetours({ h, api, image, euros, pluriel, pourcent, lien, no
       feter(zone, pile, c.grade);
       const valeur = h('strong', { class: c.value >= c.before ? 's-plus' : 's-moins' });
       const gain = c.value - c.before - c.fee;
-      const titre = h('h2', { class: 's-note-psa', 'data-eclat': eclat }, `PSA ${c.grade}`);
-      verdict.replaceChildren(titre, h('p', { class: 's-mention' }, MENTIONS[c.grade]), h('p', { class: 's-phrase nombre' }, `Elle valait ${euros(c.before)}, elle en vaut `, valeur),
-        h('p', { class: 's-serie nombre' }, `Frais compris, tu ${gain >= 0 ? 'gagnes' : 'perds'} ${euros(Math.abs(gain))}`));
+      const titre = h('h2', { class: 's-note-psa', 'data-eclat': eclat, 'data-label': lireNote(c.grade).label }, nomNote(c.grade));
+      verdict.replaceChildren(titre, h('p', { class: 's-mention' }, mentionDe(c.grade)), h('p', { class: 's-phrase nombre' }, `Elle valait ${dollars(c.before)}, elle en vaut `, valeur),
+        h('p', { class: 's-serie nombre' }, `Frais compris, tu ${gain >= 0 ? 'gagnes' : 'perds'} ${dollars(Math.abs(gain))}`));
       rouler(valeur, c.before, c.value);
-      animer(titre, eclat === 3 ? [{ transform: 'scale(2.4) rotate(-7deg)', opacity: 0 }, { transform: 'scale(.92)', opacity: 1, offset: .55 }, { transform: 'none' }] : [{ transform: 'translateY(.7rem)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: eclat === 3 ? 520 : 320 });
+      animer(titre, eclat >= 3 ? [{ transform: 'scale(2.4) rotate(-7deg)', opacity: 0 }, { transform: 'scale(.92)', opacity: 1, offset: .55 }, { transform: 'none' }] : [{ transform: 'translateY(.7rem)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: eclat >= 3 ? 520 : 320 });
       const dernier = rang + 1 >= liste.length;
       const suivant = h('button', { type: 'button', class: 'bouton fort', onclick: () => avancer() }, dernier ? 'Terminer' : 'La suivante');
-      suite.replaceChildren(suivant, bouton('La vendre', false, async () => {
+      suite.replaceChildren(suivant, bouton('Voir l’examen', false, () => examiner({ ...c, copie: c.copy })), bouton('La vendre', false, async () => {
         await rangee;
         const v = await vendre({ cards: [[c.id, c.kind, c.grade, 1]] });
         c.vendue = true;
-        annoncer(`${c.name} PSA ${c.grade} : +${euros(v.gained)}.`);
+        annoncer(`${c.name} ${nomNote(c.grade)} : +${dollars(v.gained)}.`);
         avancer();
       }));
       compter();
@@ -279,7 +300,7 @@ export function creerRetours({ h, api, image, euros, pluriel, pourcent, lien, no
       const somme = (f) => liste.reduce((n, c) => n + Math.round(f(c) * 100), 0) / 100;
       const [avant, apres, frais] = [somme((c) => c.before), somme((c) => c.value), somme((c) => c.fee)];
       const gain = apres - avant - frais;
-      const cartes = [...liste].sort((a, b) => b.grade - a.grade || b.value - a.value);
+      const cartes = [...liste].sort((a, b) => rangNote(b.grade) - rangNote(a.grade) || b.value - a.value);
       const case_ = (c) => {
         const li = possedee({ ...c, qty: 1 }, () => { if (!c.vendue) fiche(c, () => { c.vendue = true; li.replaceWith(case_(c)); }); });
         if (c.vendue) { li.classList.add('s-sortie'); li.querySelector('.s-prix').textContent = 'Vendue'; li.querySelector('button').disabled = true; }
@@ -287,18 +308,19 @@ export function creerRetours({ h, api, image, euros, pluriel, pourcent, lien, no
       };
       const retour = h('a', { class: 'bouton fort', href: lien('cartes') }, 'Voir mes cartes');
       zone.classList.add('s-tirages');
-      zone.replaceChildren(...[h('h1', { class: 's-valeur nombre' }, euros(apres), h('span', { class: `s-ecart ${gain < 0 ? 's-moins' : 's-plus'}` }, `${gain < 0 ? '−' : '+'}${euros(Math.abs(gain))}`)),
-        h('p', { class: 's-phrase nombre' }, `${pluriel(liste.length, 'carte')} notée${liste.length > 1 ? 's' : ''}, qui valai${liste.length > 1 ? 'ent' : 't'} ${euros(avant)} avant. Frais de PSA : ${euros(frais)}.`),
+      zone.replaceChildren(...[h('h1', { class: 's-valeur nombre' }, dollars(apres), h('span', { class: `s-ecart ${gain < 0 ? 's-moins' : 's-plus'}` }, `${gain < 0 ? '−' : '+'}${dollars(Math.abs(gain))}`)),
+        h('p', { class: 's-phrase nombre' }, `${pluriel(liste.length, 'carte')} notée${liste.length > 1 ? 's' : ''}, qui valai${liste.length > 1 ? 'ent' : 't'} ${dollars(avant)} avant. Frais de gradation : ${dollars(frais)}.`),
         franchis(atteints), h('ul', { class: 's-grille' }, cartes.map(case_)), retour].filter(Boolean));
       scrollTo(0, 0);
       retour.focus({ preventScroll: true });
     }
 
-    dessus = objet(carton(liste.length), 's-carton', 'Ouvrir le carton');
+    dessus = objet(carton(liste.length, societeDe(liste)), 's-carton', 'Ouvrir le carton');
     dessous = boitier(liste[0]);
     dessous.tabIndex = -1;
     pile.append(dessous, dessus);
     verdict.append(h('h2', {}, liste.length > 1 ? `${liste.length} cartes sont revenues` : 'Ta carte est revenue'), h('p', { class: 's-phrase' }, 'Fais glisser le carton vers le haut ou vers le bas.'));
+    if (liste.length === 1) suite.append(bouton('Suivre l’examen d’abord', false, async () => { if (await examiner({ ...liste[0], copie: liste[0].copy }, { secret: true }) && rang < 0) avancer(); }));
     compter();
     zone.append(scene, verdict, suite, avance);
     if (!calme()) {
@@ -308,5 +330,5 @@ export function creerRetours({ h, api, image, euros, pluriel, pourcent, lien, no
     return zone;
   }
 
-  return { volet, partir, bandeau, deballer };
+  return { volet, partir, bandeau, deballer, examiner };
 }
