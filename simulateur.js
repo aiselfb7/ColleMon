@@ -648,19 +648,21 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
       const fermes = prets.filter((b) => !b.ouvert);
       if (!fermes.length) { resume(); return; }
       const faits = prets.length - fermes.length;
-      const un = (b) => {
+      const parLot = fermes.filter((b) => !aLaMain(b)); // les autres attendent leur tour, même quand on ouvre tout d'un coup
+      /** `impose` : le booster qui reste après avoir tout ouvert d'un coup. On ne peut que le déchirer. */
+      const un = (b, impose) => {
         ++tour;
         const ici = tour;
         const p = paquet([b], () => true, (sorties) => { if (ici === tour) { b.ouvert = true; cartes([b], () => etal(b), sorties); } });
         precharger(b.tirage);
-        zone.replaceChildren(h('div', { class: 's-scene' }, p.el), h('p', { class: 's-avance' }, h('button', { type: 'button', class: 'lien petit', onclick: () => etal() }, 'Revenir au coffret')));
+        zone.replaceChildren(h('div', { class: 's-scene' }, p.el), h('p', { class: 's-avance' }, impose ? 'Il reste le booster de réimpressions : déchire-le.' : h('button', { type: 'button', class: 'lien petit', onclick: () => etal() }, 'Revenir au coffret')));
         scrollTo(0, 0);
         p.el.focus({ preventScroll: true });
       };
       const nombreux = prets.length > 36;
       const gagne = valeurDe([...promos, ...prets.filter((b) => b.ouvert).flatMap((b) => b.tirage)]);
       const suivant = h('button', { type: 'button', class: 'bouton fort', onclick: () => un(fermes[0]) }, faits ? 'Ouvrir le suivant' : 'Ouvrir le premier');
-      const tout = h('button', { type: 'button', class: nombreux ? 'bouton fort' : 'bouton', onclick: () => { for (const b of fermes) b.ouvert = true; cartes(fermes, resume); } }, fermes.length > 1 ? `Ouvrir les ${fermes.length} d’un coup` : 'Ouvrir le dernier');
+      const tout = h('button', { type: 'button', class: nombreux ? 'bouton fort' : 'bouton', onclick: () => { for (const b of parLot) b.ouvert = true; const reste = fermes.find(aLaMain); cartes(parLot, reste ? () => un(reste, true) : resume); } }, parLot.length > 1 ? `Ouvrir les ${parLot.length} d’un coup` : 'Ouvrir le dernier');
       const casier = (b, i) => {
         if (!b.ouvert) return h('button', { type: 'button', class: 's-case', 'aria-label': `Ouvrir le booster ${i + 1}, ${b.serie.name}`, onclick: () => un(b) }, photo(b.art, b.serie, 'photo'));
         const [mieux] = regrouper(b.tirage);
@@ -670,7 +672,7 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
       };
       zone.replaceChildren(h('div', { class: 's-etal' },
         h('div', { class: 's-barre-etal' }, h('div', {}, h('h1', {}, article.name), h('p', { class: 'nombre', role: 'status' }, faits ? `${faits} sur ${prets.length} ouverts, ${euros(gagne)} de cartes` : `${pluriel(prets.length, 'booster')}${promos.length ? ` et ${pluriel(promos.length, 'carte')} promo` : ''}`)),
-          h('div', { class: 's-boutons' }, nombreux ? [tout, h('button', { type: 'button', class: 'bouton', onclick: () => un(fermes[0]) }, 'Un par un')] : [suivant, fermes.length > 1 && tout])),
+          h('div', { class: 's-boutons' }, nombreux ? [tout, h('button', { type: 'button', class: 'bouton', onclick: () => un(fermes[0]) }, 'Un par un')] : [suivant, parLot.length > 1 && tout])),
         promos.length > 0 && h('ul', { class: 's-grille s-etal-promos' }, promos.map((t) => carteTiree({ ...t, n: 1, eclat: 0 }))),
         h('div', { class: 's-cases' }, prets.slice(0, 36).map(casier)),
         nombreux && h('p', { class: 'discret' }, `Et ${prets.length - 36} autres boosters.`)));
@@ -815,7 +817,7 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
       };
       const toucher = () => { const el = pile.lastElementChild; if (el.classList.contains('s-cachee')) retourner(el); else avancer(); };
       zone.replaceChildren(scene, h('div', { class: 's-sous-carte', role: 'status' }, nom, details),
-        h('p', { class: 's-avance' }, compte, h('button', { type: 'button', class: 'lien petit', onclick: () => { tour++; fin(); } }, article && boosters.length === 1 ? 'Passer' : 'Voir le résultat')), ...(dejaFait ? [] : [indice]));
+        h('p', { class: 's-avance' }, compte, !(article && boosters.some(aLaMain)) && h('button', { type: 'button', class: 'lien petit', onclick: () => { tour++; fin(); } }, article && boosters.length === 1 ? 'Passer' : 'Voir le résultat')), ...(dejaFait ? [] : [indice]));
       scrollTo(0, 0);
       avancer();
       const ici = pile.getBoundingClientRect();
@@ -898,6 +900,8 @@ export function creerSimulateur({ h, api, choix, euros, pluriel, logo, image, nu
     return zone;
   }
 
+  /** Le booster de réimpressions des coffrets Ultra Premium 30 ans : il s'ouvre toujours à la main, carte par carte. */
+  const aLaMain = (b) => b.serie.id === '30th-c';
   const recentes = (ids) => ids.every((id) => /^(swsh|cel25|sv|me|30th)/.test(id));
 
   /** `cadeau` : le palier qui l'offre, ou rien quand on le paie. */

@@ -233,7 +233,7 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 .simu .s-details { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .2rem .7rem; }
 .simu .s-details .symbole-carte svg { display: block; height: 1.05rem; width: auto; }
 .simu .s-indice { margin: .5rem auto 0; text-align: center; }
-.simu .s-avance { display: flex; justify-content: center; gap: 1.2rem; align-items: baseline; max-width: none; margin-top: .6rem; }
+.simu .s-avance { user-select: none; -webkit-user-select: none; display: flex; justify-content: center; gap: 1.2rem; align-items: baseline; max-width: none; margin-top: .6rem; }
 
 /* L'étal : le contenu du coffret */
 .simu .s-etal, .simu .s-resultat, .simu .s-tirages { display: grid; gap: 2rem; }
