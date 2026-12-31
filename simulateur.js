@@ -40,7 +40,7 @@ export function auHasard(arts, combien, premiere, hasard = Math.random) {
 const dieuDu = (tirage) => tirage.find((t) => t.dieu)?.dieu;
 
 /** Ajoute au total des boosters ouverts, avec ce qu'ils ont coûté en tout (ou null) et, pour un coffret, ses cartes promo. */
-export function ajouterAuTotal(total, boosters, cout, promos = null) {
+export function ajouterAuTotal(total, boosters, cout, promos = null, reserve = null) {
   const tirages = [...boosters.flat(), ...(promos ?? [])];
   const valeur = valeurDe(tirages);
   const belles = [...total.belles, ...tirages.filter((t) => t.carte.price).map(({ carte: { id, name, number, image, setId, setName, official, rarity, price } }) => ({ id, name, number, image, setId, setName, official, rarity, price }))]
@@ -48,7 +48,7 @@ export function ajouterAuTotal(total, boosters, cout, promos = null) {
   const dieux = { ...total.dieux };
   for (const b of boosters) { const d = dieuDu(b); if (d) dieux[d.nom] = (dieux[d.nom] ?? 0) + 1; }
   return {
-    boosters: total.boosters + boosters.length, items: (total.items ?? 0) + (promos ? 1 : 0), valeur: total.valeur + valeur,
+    boosters: total.boosters + boosters.length, items: (total.items ?? 0) + (reserve ? reserve.boites : promos ? 1 : 0), valeur: total.valeur + valeur,
     chiffres: total.chiffres + (cout === null ? 0 : boosters.length), depense: total.depense + (cout ?? 0), valeurChiffree: total.valeurChiffree + (cout === null ? 0 : valeur), dieux,
     belles: belles.filter((c, i) => belles.findIndex((x) => x.id === c.id) === i).slice(0, GARDEES),
   };
@@ -211,6 +211,7 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
   const bourse = h('a', { class: 's-bourse', href: lien('cartes') }, h('strong', { class: 'nombre' }), h('span', { class: 'nombre' }));
   const pastille = h('b', { class: 's-pastille nombre', hidden: true }); // paliers à récupérer
   const pastillePsa = h('b', { class: 's-pastille nombre', hidden: true }); // cartes revenues, à découvrir
+  const pastilleReserve = h('b', { class: 's-pastille s-douce nombre', hidden: true }); // boosters mis de côté
   let affiche = null; // dernier solde montré : il monte ou descend sous les yeux
   function montrerBourse() {
     if (!compte) return;
@@ -233,6 +234,9 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
     pastillePsa.textContent = revenues;
     pastillePsa.hidden = !revenues;
     pastillePsa.setAttribute('aria-label', `${revenues} de retour de gradation`);
+    pastilleReserve.textContent = compte.reserve > 999 ? '999+' : compte.reserve ?? 0;
+    pastilleReserve.hidden = !compte.reserve;
+    pastilleReserve.setAttribute('aria-label', pluriel(compte.reserve ?? 0, 'booster'));
     if (compte.ready > avant) animer(pastille, [{ transform: 'none' }, { transform: 'scale(1.5)', offset: .3 }, { transform: 'none' }], { duration: 500, fill: 'none' });
   }
   /** Une carte vient de revenir de gradation pendant qu'on joue. */
@@ -298,7 +302,7 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
         h('a', { class: 's-sortir', href: sortie(), title: 'Quitter le simulateur' }, h('span', { 'aria-hidden': 'true' }, '‹'), h('span', { class: 's-long' }, 'Retour à ColleMon'), h('span', { class: 's-court' }, 'ColleMon')),
         h('a', { class: 's-mot', href: '#/simulateur', 'aria-label': 'Simulateur' }, 'Simu', h('b', {}, 'lateur')),
         bourse,
-        h('nav', { class: 's-nav', 'aria-label': 'Simulateur' }, onglet('classiques', 'Classiques', '#/simulateur'), onglet('creations', 'Créations', lien('creations')), onglet('cartes', ['Cartes', pastillePsa], lien('cartes')), onglet('paliers', ['Paliers', pastille], lien('paliers')), onglet('tirages', 'Tirages', lien('tirages')))),
+        h('nav', { class: 's-nav', 'aria-label': 'Simulateur' }, onglet('classiques', 'Classiques', '#/simulateur'), onglet('creations', 'Créations', lien('creations')), onglet('reserve', ['Réserve', pastilleReserve], lien('reserve')), onglet('cartes', ['Cartes', pastillePsa], lien('cartes')), onglet('paliers', ['Paliers', pastille], lien('paliers')), onglet('tirages', 'Tirages', lien('tirages')))),
       contenu)];
   }
 
@@ -513,11 +517,12 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
   /**
    * Un article `bug` est un coffret bugué : { line, rates, chance, real }, avec `normal()`, le lot du vrai coffret, pour comparer.
    * Un booster ou un article à ouvrir. `quoi` : { titre, serie, cout(), prix, demande(), boosters() → [{ serie, places, art }], lot() → [[places, combien]], article, cadeau, creation }.
+   * `reserve` : tout un lot mis de côté, déjà payé, { titre, boites, detail } ; ses boosters viennent de plusieurs séries, et ceux d'une création portent `apart` si leurs cartes ne comptent pas pour les paliers.
    * `cadeau` : le palier qui l'offre ; il n'y a alors ni prix ni quantité. `creation` : un booster inventé, { name, line, apart, places }, dont les chances se disent en ColleDollars.
    * Trois temps : l'emballage fermé, les cartes, le résultat. Un article passe par l'étal, où ses boosters attendent d'être ouverts.
    */
   function ouverture(quoi) {
-    const { article, cadeau, creation } = quoi;
+    const { article, cadeau, creation, reserve } = quoi;
     const bug = article?.bug;
     const classique = quoi.serie.id === '30th-c';
     const zone = h('div', { class: 's-zone' });
@@ -584,21 +589,21 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
       /** Paie, puis range les cartes : elles sont à moi même si je quitte avant la fin. */
       const partir = async () => {
         try {
-          const { reached, ...c } = await api('POST', '/api/simulateur/ouvrir', { ...quoi.demande(), cards: aRanger([...promos, ...prets.flatMap((b) => b.tirage)]) });
+          const { reached, ...c } = await api('POST', '/api/simulateur/ouvrir', { ...quoi.demande(), cards: aRanger([...promos, ...prets.filter((b) => !b.apart).flatMap((b) => b.tirage)]), apart: aRanger(prets.filter((b) => b.apart).flatMap((b) => b.tirage)) });
           atteints = reached ?? [];
           noter({ ...c, ready: c.ready - atteints.length }); // ils s'annoncent avec le résultat
           connus.clear(); // la progression des séries a changé
         } catch (e) {
           annoncer(e.message);
-          if (cadeau) dispatchEvent(new Event('hashchange')); // il a changé depuis, ou il est déjà pris : la page se relit
+          if (cadeau || reserve) dispatchEvent(new Event('hashchange')); // il a changé depuis, ou il est déjà pris : la page se relit
           return false;
         }
-        garderTotal(ajouterAuTotal(lireTotal(), prets.map((b) => b.tirage), quoi.cout(), article ? promos : null));
+        garderTotal(ajouterAuTotal(lireTotal(), prets.map((b) => b.tirage), quoi.cout(), article ? promos : null, reserve));
         panneau.inert = true;
         table.classList.add('s-partie');
         return true;
       };
-      const suite = (sorties) => { if (moi !== tour) return; if (article) etal(); else if (prets.length > 1) dUnCoup(prets, [], sorties); else cartes(prets, resume, sorties); };
+      const suite = (sorties) => { if (moi !== tour) return; if (article) etal(); else if (prets.length > 1) { const seuls = reserve ? aPart(prets) : []; dUnCoup(prets.filter((b) => !seuls.includes(b)), seuls, sorties); } else cartes(prets, resume, sorties); };
       const objet = article ? boite(partir, suite) : paquet(prets, partir, suite);
       const poser = () => scene.replaceChildren(objet.el);
       poser();
@@ -606,22 +611,41 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
       const cout = h('p', { class: 's-cout nombre' });
       const aide = h('p', { class: 's-aide' });
       const chances = h('section', { class: 's-chances', 'aria-live': 'off' });
+      /** Paie sans ouvrir : le paquet file dans l'onglet « Réserve ». */
+      const cote = h('button', { type: 'button', class: 'bouton s-garde', onclick: async () => {
+        cote.disabled = bouton.disabled = true;
+        try {
+          const { cards, ...demande } = quoi.demande();
+          const r = await api('POST', '/api/simulateur/reserve', cadeau ? { gifts: [cadeau.id] } : demande);
+          const [de, a] = [objet.el, pastilleReserve.parentElement].map((el) => el.getBoundingClientRect());
+          await animer(objet.el, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-6%) scale(1.04)', offset: .25 }, { transform: `translate(${a.left + a.width / 2 - de.left - de.width / 2}px, ${a.top + a.height / 2 - de.top - de.height / 2}px) scale(.08)`, opacity: .4 }], { duration: 620, easing: 'cubic-bezier(.5,0,.7,1)', fill: 'none' });
+          noter(r.account);
+          animer(pastilleReserve, [{ transform: 'none' }, { transform: 'scale(1.6)', offset: .3 }, { transform: 'none' }], { duration: 450, fill: 'none' });
+          annoncer(`${pluriel(r.boosters, 'booster')} de côté. ${r.account.reserve > r.boosters ? `Ta réserve en compte ${r.account.reserve}.` : 'À ouvrir quand tu veux.'}`, { nom: 'Voir', faire: () => { location.hash = lien('reserve'); } });
+          if (!table.isConnected) return;
+          if (cadeau) { location.hash = lien('paliers'); return; }
+          chiffrer();
+          animer(objet.el, [{ opacity: 0, transform: 'translateY(8%)' }, { opacity: 1, transform: 'none' }], { duration: 320, fill: 'none' });
+        } catch (e) { annoncer(e.message); }
+        cote.disabled = bouton.disabled = false;
+      } }, 'Mettre de côté');
       const chiffrer = () => {
         const n = prets.length;
         const c = quoi.cout();
         const [avant, apres] = [solde(), solde() - c];
         bouton.textContent = article ? 'Ouvrir' : n > 1 ? `Ouvrir ${n} boosters` : 'Ouvrir le booster';
-        cout.textContent = cadeau ? 'Offert' : dollars(c);
-        aide.textContent = cadeau ? `Ton cadeau pour ${nomPalier(cadeau)}.` : [avant >= 0 && apres < 0 && `Ton solde passera sous zéro : ${ecrireSolde(apres)}.`,
+        cout.textContent = cadeau || (reserve && !c) ? 'Offert' : reserve ? 'Déjà payé' : dollars(c);
+        aide.textContent = reserve ? '' : cadeau ? `Ton cadeau pour ${nomPalier(cadeau)}.` : [avant >= 0 && apres < 0 && `Ton solde passera sous zéro : ${ecrireSolde(apres)}.`,
           quoi.prix.kind === 'estime' && 'Prix du jeu, estimé d’après son contenu : ColleMon n’a pas de prix fiable pour lui.',
           quoi.prix.kind === 'ajuste' && `En vrai, il coûte ${enVrai(quoi.prix.real)}. Ici c’est plus cher, sinon on y gagnerait à tous les coups.`].filter(Boolean).join(' ');
+        if (reserve && !quoi.lot().length) return; // que des créations : leurs chances ne se disent pas en raretés
         (creation ? montrerValeurs : montrerChances)(chances, quoi.lot(), article ? `Tes chances avec ${prets.length > 1 ? `ces ${prets.length} boosters` : 'ce booster'}` : n > 1 ? `Tes chances avec ${n} boosters` : 'Tes chances avec un booster');
       };
-      const quantites = !article && !cadeau && choix(QUANTITES.map((n) => [n, String(n)]), combien, (n) => { combien = n; preparer(); objet.eventail(prets); chiffrer(); });
+      const quantites = !article && !cadeau && !reserve && choix(QUANTITES.map((n) => [n, String(n)]), combien, (n) => { combien = n; preparer(); objet.eventail(prets); chiffrer(); });
       if (quantites) { quantites.classList.add('s-quantites'); quantites.setAttribute('aria-label', 'Combien de boosters'); }
       chiffrer();
       const suivi = h('p', { class: 's-suivi nombre' });
-      if (!article && !creation) lire(quoi.serie.id).then(({ serie }) => suivi.replaceChildren(...paliers.ligne(serie.track)), () => {});
+      if (!article && !creation && !reserve) lire(quoi.serie.id).then(({ serie }) => suivi.replaceChildren(...paliers.ligne(serie.track)), () => {});
       const { arts } = quoi.serie.booster ?? { arts: [] };
       const illustrations = !article && arts.length > 1 && h('div', { class: 's-illustrations', role: 'group', 'aria-label': 'Illustration du booster' }, arts.map((a, i) => h('button', { type: 'button', 'aria-label': `Illustration ${i + 1}`, 'aria-pressed': i === quoi.art, onclick: (e) => {
         quoi.art = i;
@@ -630,9 +654,9 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
         for (const [k, b] of prets.entries()) b.art = suite[k];
         objet.eventail(prets);
       } }, photo(a, quoi.serie, 'photo'))));
-      const panneau = h('div', { class: 's-panneau' }, h('h1', { class: `s-titre${article || creation ? '' : ' s-logo'}` }, article ? article.name : creation ? h('span', { class: 's-logo' }, creation.name) : logo(quoi.serie), (creation || (article ? !/^divers/.test(article.set.id) : classique)) && h('span', { class: 's-sous-titre' }, creation ? creation.line : bug ? bug.line : article ? article.set.name : 'Collection Classique, trois réimpressions')),
-        article && contenu(),
-        h('div', { class: 's-action' }, quantites, h('div', { class: 's-lancer' }, bouton, cout), aide), !article && !creation && suivi, chances);
+      const panneau = h('div', { class: 's-panneau' }, h('h1', { class: `s-titre${article || creation || reserve ? '' : ' s-logo'}` }, reserve ? reserve.titre : article ? article.name : creation ? h('span', { class: 's-logo' }, creation.name) : logo(quoi.serie), (creation || (article ? !/^divers/.test(article.set.id) : classique)) && h('span', { class: 's-sous-titre' }, creation ? creation.line : bug ? bug.line : article ? article.set.name : 'Collection Classique, trois réimpressions')),
+        (article || reserve) && contenu(),
+        h('div', { class: 's-action' }, quantites, h('div', { class: 's-lancer' }, bouton, cout), !reserve && cote, aide), !article && !creation && !reserve && suivi, chances);
       const table = h('div', { class: 's-table' }, h('div', { class: 's-gauche' }, scene, illustrations), panneau);
       zone.replaceChildren(table);
       if (focus) bouton.focus({ preventScroll: true });
@@ -641,10 +665,11 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
     /** Ce qu'il y a dans la boîte : les boosters de chaque série, et les cartes promo. */
     function contenu() {
       const series = Map.groupBy(prets, (b) => b.serie.id);
-      const incertain = article.sets.length > 1 && article.sets.some((s) => !s.count);
+      const incertain = article?.sets.length > 1 && article.sets.some((s) => !s.count);
       return h('section', { class: 's-dedans' },
         h('ul', { class: 's-lots' }, [...series.values()].map((l) => h('li', {}, h('span', { class: 's-mini' }, photo(l[0].art, l[0].serie, 'photo')), h('span', {}, h('strong', {}, pluriel(l.length, 'booster')), l[0].serie.name))),
-          article.content.cards.length > 0 && h('li', {}, h('span', { class: 's-mini s-promos' }, article.content.cards.slice(0, 3).map((c) => image(c, 'low'))), h('span', {}, h('strong', {}, pluriel(article.promos, 'carte'), ' promo'), article.content.choice ? `parmi ${article.content.cards.length}` : article.content.cards.slice(0, 2).map((c) => c.name).join(', ')))),
+          reserve?.detail,
+          article?.content.cards.length > 0 && h('li', {}, h('span', { class: 's-mini s-promos' }, article.content.cards.slice(0, 3).map((c) => image(c, 'low'))), h('span', {}, h('strong', {}, pluriel(article.promos, 'carte'), ' promo'), article.content.choice ? `parmi ${article.content.cards.length}` : article.content.cards.slice(0, 2).map((c) => c.name).join(', ')))),
         incertain && h('p', { class: 'petit discret' }, 'La répartition exacte entre les séries n’est pas connue : elle change à chaque ouverture.'));
     }
 
@@ -948,7 +973,7 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
       const [belles, autres] = entier ? [lots, []] : [lots.filter(belle), lots.filter((t) => !belle(t))];
       const reste = autres.length > 0 && h('details', { class: 's-reste' }, h('summary', {}, `Voir les ${autres.reduce((x, t) => x + t.n, 0)} autres cartes`));
       if (reste) reste.addEventListener('toggle', () => { if (reste.children.length === 1) reste.append(h('ul', { class: 's-grille' }, autres.map(carteDuLot))); });
-      const encore = cadeau ? h('a', { class: 'bouton fort', href: lien('paliers') }, 'Retour aux paliers')
+      const encore = reserve ? h('a', { class: 'bouton fort', href: lien('reserve') }, compte.reserve ? `Retour à la réserve, ${pluriel(compte.reserve, 'booster')}` : 'Retour à la réserve') : cadeau ? h('a', { class: 'bouton fort', href: lien('paliers') }, 'Retour aux paliers')
         : h('button', { type: 'button', class: 'bouton fort', onclick: () => { ferme(); scrollTo(0, 0); } }, `${article ? 'Rouvrir le même' : 'Rouvrir'}, ${dollars(cout)}`);
       const eus = (l) => (l.dieu ? dieux.filter((d) => d.nom === l.dieu.nom && d.quoi === l.dieu.quoi) : tous.filter((t) => l.sources.includes(t.source) || (t.dieu && l.raretes.includes(t.carte.rarity)))).length;
       const comparer = n >= 9 && (creation ? chancesParPrix(creation.places, n).map((l) => ({ ...l, nom: `à ${montant(l.from)} ou plus`, eus: tous.filter((t) => t.source?.from >= l.from).length }))
@@ -956,10 +981,10 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
       const combienDe = (x) => x.toLocaleString('fr-FR', { maximumFractionDigits: x < 10 ? 1 : 0 });
       zone.replaceChildren(h('div', { class: 's-resultat' },
         h('div', { class: 's-bilan' }, h('div', {}, h('p', { class: 's-valeur nombre', role: 'status' }, dollars(valeur), (creation || bug) && h('span', { class: `s-ecart ${gain < 0 ? 's-moins' : 's-plus'}` }, `${gain < 0 ? '−' : '+'}${dollars(Math.abs(gain))}`), [...new Set(dieux.map((d) => d.nom))].map((nom) => etiquette(nom))),
-          h('p', { class: 'nombre' }, `de cartes pour ${article ? 'un coffret' : n > 1 ? `${n} boosters` : 'un booster'} ${cadeau ? `offert${article || n === 1 ? '' : 's'}` : `à ${dollars(cout)}`}${(creation || bug) && gain >= 0 ? ' : rentable !' : ''}`),
+          h('p', { class: 'nombre' }, `de cartes pour ${article ? 'un coffret' : n > 1 ? `${n} boosters` : 'un booster'} ${reserve ? (cout ? `payés ${dollars(cout)}` : `offert${n > 1 ? 's' : ''}`) : cadeau ? `offert${article || n === 1 ? '' : 's'}` : `à ${dollars(cout)}`}${(creation || bug) && gain >= 0 ? ' : rentable !' : ''}`),
           creation && n > 1 && h('p', { class: 'nombre' }, rentables ? `${pluriel(rentables, 'booster')} rentable${rentables > 1 ? 's' : ''} sur ${n}.` : `Aucun des ${n} n’était rentable.`),
           dieux.length > 0 && h('p', { class: 'nombre' }, `Un ${dieux[0].nom}, c’est ${unSur(dieux[0].chance)}.`)),
-        h('div', { class: 's-boutons' }, encore, !cadeau && h('a', { class: 'bouton', href: creation || bug ? lien('creations') : article ? lien('coffrets') : '#/simulateur' }, article && !bug ? 'Un autre coffret' : creation || bug ? 'Une autre création' : 'Un autre booster'))),
+        h('div', { class: 's-boutons' }, encore, !cadeau && !reserve && h('a', { class: 'bouton', href: creation || bug ? lien('creations') : article ? lien('coffrets') : '#/simulateur' }, article && !bug ? 'Un autre coffret' : creation || bug ? 'Une autre création' : 'Un autre booster'))),
         paliers.franchis(atteints),
         ventes,
         comparer && h('ul', { class: 's-bilan-raretes', 'aria-label': 'Ce que tu as eu, et ce qu’on a en moyenne' }, comparer.map((l) => h('li', { 'data-eclat': l.eclat }, h('strong', { class: 'nombre' }, l.eus), h('span', {}, l.nom), h('span', { class: 'petit discret nombre' }, l.dieu ? unSur(l.p) : `en moyenne ${combienDe(l.attendu)}`)))),
@@ -974,6 +999,8 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
 
   /** Le booster de réimpressions des coffrets Ultra Premium 30 ans : il s'ouvre toujours à la main, carte par carte. */
   const aLaMain = (b) => b.serie.id === '30th-c';
+  /** Dans une grosse ouverture, ceux de réimpressions s'ouvrent un par un, tant qu'ils restent une surprise. */
+  const aPart = (prets) => { const l = prets.filter(aLaMain); return l.length <= 10 ? l : []; };
   const recentes = (ids) => ids.every((id) => /^(swsh|cel25|sv|me|30th)/.test(id));
 
   /** `cadeau` : le palier qui l'offre, ou rien quand on le paie. */
@@ -990,17 +1017,91 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
   async function pageCreation(id) {
     const creation = await api('GET', `/api/simulateur/creations/${encodeURIComponent(id)}`);
     if (creation.bug) return coffret(creation);
+    const { serie, places, price, art } = await inventer(creation);
+    return lieu('creations', ouverture({ serie, creation, prix: { amount: price, kind: 'creation' }, cout: () => price * combien, demande: () => ({ creation: id, count: combien }), lot: () => [[places, combien]],
+      boosters: () => Array.from({ length: combien }, () => ({ serie, places, art })) }), art.photo);
+  }
+  async function inventer(creation) {
+    const { id } = creation;
     const { places, price } = creation;
     const parPrix = new Map(chancesParPrix(places).map((l) => [l.from, l.p]));
     for (const x of places) { x.sinon = x.chances.at(-1).cartes; for (const c of x.chances) c.p = parPrix.get(c.from); } // `p` : par booster, pour le dire quand la carte sort
     const art = { photo: [await pochette(creation, 480, true)], large: [pochette(creation, 1000)] };
-    const serie = { id, name: creation.name, booster: { arts: [art] } };
-    return lieu('creations', ouverture({ serie, creation, prix: { amount: price, kind: 'creation' }, cout: () => price * combien, demande: () => ({ creation: id, count: combien }), lot: () => [[places, combien]],
-      boosters: () => Array.from({ length: combien }, () => ({ serie, places, art })) }), art.photo);
+    const serie = { id, name: creation.name, booster: { arts: [art], invente: true } };
+    return { serie, places, price, art };
   }
+
+  // --- La réserve ------------------------------------------------------------------
+
+  /** Les lots pareils, réunis : [{ cle, lots, nom, serie, boosters, paye, … }], les plus gros d'abord. */
+  const parPile = (lots) => [...Map.groupBy(lots, (l) => `${l.what}:${l.ref}`)].map(([cle, l]) => ({ ...l[0], cle, ids: l.map((x) => x.id), qty: l.reduce((n, x) => n + x.qty, 0), boosters: l.reduce((n, x) => n + x.boosters, 0), paid: l.reduce((n, x) => n + Math.round(x.paid * 100), 0) / 100 }))
+    .sort((a, b) => b.boosters - a.boosters || b.paid - a.paid);
+
+  /** Ce qui attend sur l'étagère, et le bouton qui ouvre tout. */
+  async function pageReserve() {
+    const zone = h('div', { class: 's-reserve' });
+    const relire = async () => {
+      const { lots, account } = await api('GET', '/api/simulateur/reserve');
+      noter(account);
+      const piles = parPile(lots);
+      const ouvrables = piles.filter((p) => !p.gone);
+      const n = ouvrables.reduce((x, p) => x + p.boosters, 0);
+      const rendre = (p) => deuxFois('lien petit', p.paid ? `Rendre, +${dollars(p.paid)}` : 'Retirer', p.paid ? 'Appuie encore pour rendre' : 'Appuie encore pour retirer', async () => { const r = await api('POST', '/api/simulateur/reserve/rendre', { ids: p.ids }); noter(r.account); annoncer(p.paid ? `+${dollars(r.gained)} dans ton portefeuille.` : 'C’est retiré.'); await relire(); });
+      const objet = (p) => (p.gone ? h('span', { class: 's-uni' }) : p.box ? (p.what === 'bug' ? buguee(p.box, 'photo') : imageArticle(p.box, p.set)) : p.pack ? sachet(p.pack) : photo(p.art, p.set, 'photo'));
+      const etale = (p) => h('li', { class: 's-attente-la' }, h(p.gone ? 'div' : 'a', { class: 's-produit', href: p.gone ? null : lien('reserve', p.cle), 'aria-label': p.gone ? null : `Ouvrir ${p.name}, ${pluriel(p.boosters, 'booster')}` },
+        h('span', { class: 's-objet' }, !p.box && p.qty > 1 ? h('span', { class: 's-eventail' }, [1, -1, 0].slice(p.qty > 2 ? 0 : 1).map((i) => h('span', { style: `--i:${i}` }, objet(p)))) : objet(p), p.qty > 1 && h('b', { class: 's-combien nombre' }, String(p.qty))),
+        h('span', { class: 's-etiquette' }, h('span', { class: 's-nom' }, p.name), h('span', { class: 's-serie' }, p.gone ? 'Il ne s’ouvre plus.' : p.box ? [p.set?.id && !/^divers/.test(p.set.id) && p.set.name !== p.name && p.set.name, pluriel(p.boosters, 'booster')].filter(Boolean).join(', ') : pluriel(p.boosters, 'booster')))),
+      p.paid || p.gone ? rendre(p) : h('span', { class: 'petit discret' }, 'Cadeau d’un palier'));
+      zone.replaceChildren(...(piles.length ? [
+        h('div', { class: 's-accueil' }, h('h1', {}, n ? `${pluriel(n, 'booster')} en réserve` : 'Ta réserve'), n > 0 && h('p', { class: 's-bienvenue' }, ouvrables.length > 1 ? 'Ouvre tout d’un coup, ou touche une pile pour n’ouvrir qu’elle.' : 'Ouvre-les maintenant, ou empiles-en d’autres.'),
+          h('div', { class: 's-outils' }, n > 0 && h('a', { class: 'bouton fort s-tout', href: lien('reserve', 'tout') }, 'Tout ouvrir'))),
+        h('ul', { class: 's-planche s-reserves' }, piles.map(etale))]
+        : [h('div', { class: 's-accueil' }, h('h1', {}, 'Ta réserve est vide'), h('p', { class: 's-bienvenue' }, 'Mets des boosters et des coffrets de côté au lieu de les ouvrir, puis ouvre tout d’un coup, toutes séries mélangées. Les cadeaux de tes paliers aussi.'), h('div', { class: 's-outils' }, h('a', { class: 'bouton fort s-tout', href: '#/simulateur' }, 'Choisir un booster')))]));
+      return piles;
+    };
+    const piles = await relire();
+    return lieu('reserve', zone, lueur(piles));
+  }
+  /** L'image qui éclaire la page : un booster plutôt qu'une boîte, souvent sur fond clair. */
+  const lueur = (piles) => [...piles.map((p) => p.art?.photo), ...piles.map((p) => p.box?.photo)].find((x) => x?.length);
+  /** La pochette d'une création, dessinée quand elle est prête. */
+  function sachet(p) {
+    const place = h('span', { class: 's-place s-attente' });
+    pochette(p, 480, true).then((url) => place.replaceWith(h('img', { src: url, alt: '', draggable: 'false' })));
+    return place;
+  }
+
+  /** Ouvre toute la réserve, ou une seule pile (`cle`). */
+  async function pageOuvrirReserve(cle) {
+    const { lots, account } = await api('GET', '/api/simulateur/reserve');
+    noter(account);
+    const piles = parPile(lots.filter((l) => !l.gone && (cle === 'tout' || `${l.what}:${l.ref}` === cle)));
+    if (!piles.length) { location.replace(lien('reserve')); return lieu('reserve', h('div', {})); }
+    const dessous = await Promise.all(piles.map(async (p) => { // chaque pile : comment tirer un de ses paquets
+      if (p.what === 'booster') { const { serie, places } = await lire(p.ref); return { p, vrais: [[places, p.qty]], boosters: () => auHasard(serie.booster.arts, p.qty).map((art) => ({ serie, places, art })) }; }
+      if (p.what === 'creation') { const creation = await api('GET', `/api/simulateur/creations/${encodeURIComponent(p.ref)}`); const { serie, places, art } = await inventer(creation); return { p, vrais: [], boosters: () => Array.from({ length: p.qty }, () => ({ serie, places, art, apart: creation.apart })) }; }
+      const { quoi } = await dedans(await api('GET', `/api/simulateur/${p.what === 'bug' ? 'creations' : 'items'}/${encodeURIComponent(p.ref)}`));
+      const chaque = (f) => Array.from({ length: p.qty }, f).flat();
+      return { p, boosters: () => chaque(() => quoi.boosters()), promos: () => chaque(() => quoi.promos()) };
+    }));
+    let tires;
+    const tout = cle === 'tout' && piles.length > 1;
+    const boites = piles.filter((p) => p.box).reduce((n, p) => n + p.qty, 0);
+    const quoi = { reserve: { titre: tout ? 'Toute ta réserve' : piles[0].name, boites, detail: boites > 0 && tout && h('li', {}, h('span', { class: 's-mini' }, imageArticle(piles.find((p) => p.box).box, {})), h('span', {}, h('strong', {}, pluriel(boites, 'coffret')), 'dont les boosters sont comptés ici')) },
+      serie: { id: 'reserve', booster: { arts: [] } }, prix: { kind: 'reserve' }, cout: () => piles.reduce((n, p) => n + Math.round(p.paid * 100), 0) / 100, demande: () => ({ reserve: piles.flatMap((p) => p.ids) }),
+      recente: () => recentes([...new Set(tires.filter((b) => !b.serie.booster.invente).map((b) => b.serie.id))]),
+      lot: () => [...Map.groupBy(tires.filter((b) => !b.serie.booster.invente), (b) => b.places)].map(([places, l]) => [places, l.length]),
+      boosters: () => { tires = melanger(dessous.flatMap((d) => d.boosters())); return tires; }, promos: () => dessous.flatMap((d) => d.promos?.() ?? []) };
+    return lieu('reserve', ouverture(quoi), lueur(piles));
+  }
+  const melanger = (l) => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
 
   const pageCoffret = async (id, cadeau) => coffret(await api('GET', `/api/simulateur/items/${encodeURIComponent(id)}`), cadeau);
   async function coffret(article, cadeau) {
+    const { quoi, series } = await dedans(article, cadeau);
+    return lieu(cadeau ? 'paliers' : article.bug ? 'creations' : 'classiques', ouverture(quoi), article.photo.length ? article.photo : series.values().next().value.serie.booster.arts[0]?.photo);
+  }
+  async function dedans(article, cadeau) {
     const { bug } = article;
     const vraies = new Map(await Promise.all(article.sets.map(async (s) => [s.id, await lire(s.id)])));
     const series = bug ? new Map([...vraies].map(([id, { serie }]) => [id, { serie, places: booster(id, serie.cards, bug.rates) }])) : vraies;
@@ -1010,7 +1111,7 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
       lot: () => [...Map.groupBy(tirees, (x) => x)].map(([x, l]) => [series.get(x).places, l.length]),
       boosters: () => { tirees = repartir(article.sets, article.count); const vues = new Map([...series].map(([x, { serie }]) => [x, auHasard(serie.booster.arts, tirees.filter((y) => y === x).length)])); return tirees.map((x) => { const { serie, places } = series.get(x); return { serie, places, art: vues.get(x).pop() }; }); },
       promos: () => { const cartes = [...article.content.cards]; while (article.content.choice && cartes.length > article.content.choice) cartes.splice(Math.floor(Math.random() * cartes.length), 1); return cartes.map((c) => ({ carte: c.reprint ? { ...c, price: null } : c, reverse: false, eclat: 0, sur: 1, promo: true })); } };
-    return lieu(cadeau ? 'paliers' : bug ? 'creations' : 'classiques', ouverture(quoi), article.photo.length ? article.photo : series.values().next().value.serie.booster.arts[0]?.photo);
+    return { quoi, series };
   }
 
   /** Un booster ou un article gagné à un palier. */
@@ -1024,6 +1125,6 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
   return async () => {
     await ouvrirCompte();
     const [, , page = '', arg = ''] = location.hash.split('/').map(decodeURIComponent);
-    return page === 'booster' && arg ? pageBooster(arg) : page === 'coffret' && arg ? pageCoffret(arg) : page === 'cadeau' && arg ? pageCadeau(arg) : page === 'coffrets' ? pageCoffrets() : page === 'creations' ? pageCreations() : page === 'creation' && arg ? pageCreation(arg) : page === 'cartes' ? pageCartes() : page === 'retours' ? pageRetours() : page === 'tirages' ? pageTirages() : page === 'paliers' ? pagePaliers() : pageBoosters();
+    return page === 'booster' && arg ? pageBooster(arg) : page === 'coffret' && arg ? pageCoffret(arg) : page === 'cadeau' && arg ? pageCadeau(arg) : page === 'reserve' ? (arg ? pageOuvrirReserve(arg) : pageReserve()) : page === 'coffrets' ? pageCoffrets() : page === 'creations' ? pageCreations() : page === 'creation' && arg ? pageCreation(arg) : page === 'cartes' ? pageCartes() : page === 'retours' ? pageRetours() : page === 'tirages' ? pageTirages() : page === 'paliers' ? pagePaliers() : pageBoosters();
   };
 }

@@ -87,7 +87,7 @@ export function generation(region) {
 
 // Ce que donne un palier, en silhouette posée sur la piste.
 const SILHOUETTES = {
-  money: '<circle cx="12" cy="13.5" r="10"/><path class="creux" d="M16 10.2a4.7 4.7 0 1 0 0 6.6M6.6 12.3h6.2M6.6 14.7h6.2"/>',
+  money: '<circle cx="12" cy="13.5" r="10"/><path class="creux" d="M16 10.2a4.7 4.7 0 1 0 0 6.6M12.4 6.6v13.8"/>',
   booster: '<path d="M4 4.3V1.8l2-1.3 2 1.3 2-1.3 2 1.3 2-1.3 2 1.3 2-1.3 2 1.3v2.5zM4.4 5.6h15.2v13H4.4zM4 19.9h16v2.5l-2 1.3-2-1.3-2 1.3-2-1.3-2 1.3-2-1.3-2 1.3-2-1.3z"/><path class="plein" d="m12 7.5 1.5 3 3.3.5-2.4 2.3.6 3.3-3-1.6-3 1.6.6-3.3-2.4-2.3 3.3-.5z"/>',
   item: '<path d="M3 9.5h18v14H3zM1.8 4.5h20.4v4.2H1.8z"/><path class="creux" d="M12 4.5v19"/><path class="trait" d="M12 4.2C9.5-.6 5.3 2 8 4.2M12 4.2c2.5-4.8 6.7-2.2 4 0"/>',
 };
@@ -136,6 +136,15 @@ export function creerPaliers({ h, api, choix, image, imageArticle, annoncer, pho
     ? h('button', { type: 'button', class: classe, 'aria-label': `Récupérer ${montant(g.reward.amount)} : ${nomPalier(g)}`, onclick: recuperer }, 'Récupérer')
     : h('a', { class: classe, href: lien('cadeau', g.id), 'aria-label': `Ouvrir ${gain(g.reward, g.family)} : ${nomPalier(g)}` }, 'Ouvrir'));
 
+  /** Met des cadeaux de côté (`ids`, ou tous) : ils s'ouvriront depuis la réserve. */
+  async function garder(ids, relire) {
+    try {
+      const r = await api('POST', '/api/simulateur/reserve', { gifts: ids ?? true });
+      annoncer(`${compter(r.boosters, 'booster')} de côté.`, { nom: 'Voir', faire: () => { location.hash = lien('reserve'); } });
+    } catch (e) { annoncer(e.message); }
+    await relire();
+  }
+
   // --- La page ---------------------------------------------------------------------
 
   /** Son contenu, et l'image qui l'éclaire. */
@@ -153,11 +162,12 @@ export function creerPaliers({ h, api, choix, image, imageArticle, annoncer, pho
     };
     const pistes = () => [...d.series, ...d.pokemon, ...d.regions, ...d.general];
     const dessiner = () => zone.replaceChildren(...(d.ready.length ? [gagnes()] : d.series.length ? [] : [accueil()]), progression());
-    const poser = (g, action) => h('li', { class: 's-gagne', 'data-id': g.id }, surEtagere(g), h('div', { class: 's-etiquette' }, legende(g), action));
+    const poser = (g, ...action) => h('li', { class: 's-gagne', 'data-id': g.id }, surEtagere(g), h('div', { class: 's-etiquette' }, legende(g), ...action));
 
     /** L'étagère de ce qui est gagné. */
     function gagnes() {
       const argent = d.ready.filter((g) => g.reward.type === 'money');
+      const cadeaux = d.ready.filter((g) => g.reward.type !== 'money');
       const vues = d.ready.slice(0, posees);
       const etagere = h('ul', { class: `s-etagere${vues.length < 4 ? ' s-peu' : ''}` });
       const recuperer = (partis, ids) => () => {
@@ -172,9 +182,10 @@ export function creerPaliers({ h, api, choix, image, imageArticle, annoncer, pho
           (boutons[ids ? Math.min(places[0], boutons.length - 1) : 0] ?? zone.querySelector('h1')).focus({ preventScroll: true }); // celui qui a pris la place
         }, relire, dessiner);
       };
-      etagere.append(...vues.map((g, i) => poser(g, bouton(g, i || argent.length > 1 ? 'bouton' : 'bouton fort', recuperer([g], [g.id]))))); // un seul bouton fort : tout récupérer, ou la plus belle
+      etagere.append(...vues.map((g, i) => poser(g, bouton(g, i || argent.length > 1 ? 'bouton' : 'bouton fort', recuperer([g], [g.id])), g.reward.type !== 'money' && h('button', { type: 'button', class: 'lien petit s-garder', onclick: (e) => { e.currentTarget.disabled = true; garder([g.id], relire); } }, 'Mettre de côté')))); // un seul bouton fort : tout récupérer, ou la plus belle
       return h('section', { class: 's-gagnes' }, h('h1', { tabindex: -1 }, `Tu as gagné ${bilan(d.ready)}`),
-        argent.length > 1 && h('button', { type: 'button', class: 'bouton fort s-tout', onclick: recuperer(argent) }, `Tout récupérer, +${montant(somme(argent))}`), etagere,
+        (argent.length > 1 || cadeaux.length > 1) && h('div', { class: 's-boutons s-tous' }, argent.length > 1 && h('button', { type: 'button', class: 'bouton fort s-tout', onclick: recuperer(argent) }, `Tout récupérer, +${montant(somme(argent))}`),
+          cadeaux.length > 1 && h('button', { type: 'button', class: 'bouton s-tout', onclick: (e) => { e.currentTarget.disabled = true; garder(null, relire); } }, 'Mettre les cadeaux de côté')), etagere,
         vues.length < d.ready.length && h('button', { type: 'button', class: 'lien', onclick: () => { posees += SUITE; dessiner(); zone.querySelectorAll('.s-gagne .bouton')[vues.length].focus({ preventScroll: true }); } }, voirPlus(d.ready.length - vues.length)));
     }
 

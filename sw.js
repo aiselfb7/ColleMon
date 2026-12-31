@@ -1,5 +1,5 @@
 // Garde ColleMon sur le téléphone pour qu'il s'ouvre sans Internet, et passe les demandes de la page au programme qui tourne à côté.
-const VERSION = 'collemon-073a79700d9e';
+const VERSION = 'collemon-20efbec86448';
 const FICHIERS = ["./","accueil.js","app.js","avatars.js","boitiers.js","coeur.js","envoi.js","examen.js","icone.svg","icones/180.png","icones/192.png","icones/512.png","icones/icone.svg","index.html","jour.js","licences.txt","logos.js","manifest.webmanifest","monnaie.js","notes.js","paliers.js","paquet.js","partage.js","photo.js","pochettes.js","pokemon.js","qr.js","raretes.js","retours.js","simulateur.css","simulateur.js","sqlite3.wasm","style.css","svg.js","telephone.css","theme.js","tirage.js","titres.woff2","vitrine.js"];
 const IMAGES = 'collemon-images';
 const MAX_IMAGES = 1500;
