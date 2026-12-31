@@ -128,7 +128,7 @@ const trente = (_, id, t) => [place(2, COMMUNE), place(1, COMMUNE, [[t.reimpress
 /** Astres Éternels, la série de ColleMon : les chances de Héros Transcendants, plus une Gardevoir ☆ et une carte presque introuvable. */
 function astres() {
   const [dr, ur, ar, sar, hr] = PAR_SERIE_EV['me02.5'];
-  return [...base(4, 3), place(1, ORDINAIRE, [], true), place(1, ORDINAIRE, [[30000, rare('Éclipse RVB'), 3], [hr, rare('Méga Hyper Rare'), 3], [700, rare('Star'), 3], [sar, rare('Illustration spéciale rare'), 3], [ar, rare('Illustration rare'), 2]], true),
+  return [...base(4, 3), place(1, ORDINAIRE, [], true), place(1, ORDINAIRE, [[30000, rare('Éclipse'), 3], [hr, rare('Méga Hyper Rare'), 3], [700, rare('Star'), 3], [sar, rare('Illustration spéciale rare'), 3], [ar, rare('Illustration rare'), 2]], true),
     place(1, rare('Rare', 'Rare Holo'), [[29, rare('Mega Attack Rare'), 3], [ur, rare('Ultra Rare'), 2], [dr, rare('Double rare'), 1]])];
 }
 const ORDONNES = new Set(['30th']); // boosters dont chaque carte garde sa place

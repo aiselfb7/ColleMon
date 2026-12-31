@@ -55,7 +55,7 @@ const TABLE = [
   ['Futuristic Rare', 'Futuriste rare', 'Futuriste', etiquette('FUT', ROSE)],
   ['RGB Rare', 'RVB rare', 'RVB', etiquette('RVB', ROSE)],
   ['Star', 'Rare Star (☆)', 'Star', une(OR, true)],
-  ['Éclipse RVB', 'Éclipse RVB', 'Éclipse', etiquette('ÉCLIPSE', ROSE)],
+  ['Éclipse', 'Éclipse', 'Éclipse', etiquette('ÉCLIPSE', ROSE)],
   ['Collection Classique', 'Collection classique', 'Classique', etiquette('CC', ARGENT)],
   ['Promo', 'Promo', 'Promo', etiquette('PROMO')],
   ['Sans Rareté', 'Sans symbole de rareté', 'Sans symbole', etiquette('–', ARGENT)],
