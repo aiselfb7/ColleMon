@@ -293,18 +293,90 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 .simu .s-fermer { position: absolute; top: .7rem; right: .8rem; width: 2.6rem; height: 2.6rem; border: 0; border-radius: 50%; background: none; color: var(--discret); font-size: 1.7rem; line-height: 1; cursor: pointer; }
 .simu .s-fermer:hover { color: var(--encre); background: var(--haut); }
 .simu .s-gradation { margin-top: 1.3rem; padding-top: 1.3rem; border-top: 1px solid var(--trait); }
-.simu .s-gradation ul { display: grid; gap: .55rem; margin: .9rem 0 1.1rem; padding: 0; list-style: none; }
-.simu .s-gradation li { display: grid; grid-template-columns: 8.4rem 1fr 6rem 6rem; align-items: baseline; gap: .8rem; }
-.simu .s-gradation li > :nth-child(2) { color: var(--discret); font-size: .875rem; }
-.simu .s-gradation li > :nth-child(n + 3) { text-align: right; font-weight: 600; }
+/* Les chances de chaque note : une colonne par note, sa plaque, et ce que la carte vaudrait. */
+.simu .s-notes { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: .35rem; margin: 1rem 0 1.2rem; padding: 0; list-style: none; text-align: center; }
+.simu .s-notes li { --e: color-mix(in srgb, var(--encre) 34%, transparent); display: grid; justify-items: center; gap: .4rem; min-width: 0; font-size: .875rem; font-weight: 600; white-space: nowrap; }
+.simu .s-notes li[data-eclat="1"] { --e: var(--e1); }
+.simu .s-notes li[data-eclat="2"] { --e: var(--e2); }
+.simu .s-notes li[data-eclat="3"] { --e: var(--e3); }
+.simu .s-part { color: var(--discret); font-weight: 400; }
+.simu .s-colonne { display: grid; align-items: end; width: min(100%, 3.4rem); height: 6.4rem; }
+.simu .s-colonne i { display: block; border-radius: 7px 7px 2px 2px; background: linear-gradient(var(--e), color-mix(in srgb, var(--e) 55%, transparent)); transform-origin: 50% 100%; animation: simu-pousser .5s cubic-bezier(.2, .8, .3, 1) backwards; }
+.simu .s-notes li:nth-child(2) i { animation-delay: .05s; } .simu .s-notes li:nth-child(3) i { animation-delay: .1s; } .simu .s-notes li:nth-child(n + 4) i { animation-delay: .15s; }
+@keyframes simu-pousser { from { transform: scaleY(0); } }
+.simu .s-plaque { width: min(100%, 3.4rem); padding: .12rem 0 .16rem; border: 3px solid #dc2a3c; border-radius: 5px; background: #f6fbf8; color: #15171b; font: 800 1.2rem/1.25 var(--titre); }
+.simu .s-envoi { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
 .simu .s-gradation .bouton { padding: .7rem 1.3rem; border-radius: 12px; font-weight: 700; }
+
+/* Le carton : celui qui part chez PSA, et celui qui en revient. */
+.simu .s-carton { --k: calc(var(--h) / 100); position: relative; display: block; height: var(--h); aspect-ratio: .6; overflow: hidden; border: 0; border-radius: calc(var(--k) * 1.6); color: #3d2711; background: linear-gradient(100deg, #0000 0 3%, #ffffff24 4% 5%, #0000 7% 93%, #00000026 97%), repeating-linear-gradient(91deg, #6b431c12 0 1px, #0000 1px 4px), repeating-linear-gradient(3deg, #ffffff10 0 2px, #0000 2px 7px), linear-gradient(160deg, #d2a470, #bd8a54 55%, #a97640); box-shadow: 0 calc(var(--k) * 2) calc(var(--k) * 5) #0008; }
+.simu .s-scotch { position: absolute; inset: 0 41%; background: linear-gradient(90deg, #ffffff30, #ffffff12 20% 80%, #ffffff30), #e2c39a99; box-shadow: 0 0 1px #0004; }
+.simu .s-colis { position: absolute; left: 14%; right: 14%; top: 30%; display: grid; justify-items: center; gap: calc(var(--k) * .6); padding: calc(var(--k) * 3) calc(var(--k) * 2); border: calc(var(--k) * 1) solid #dc2a3c; border-radius: calc(var(--k) * 1); background: #f8fbf9; color: #15171b; box-shadow: 0 calc(var(--k) * .4) calc(var(--k) * 1) #0004; font: 650 calc(var(--k) * 3.1)/1.2 var(--texte); rotate: -2deg; }
+.simu .s-colis b { font: italic 900 calc(var(--k) * 12)/1 Arial, Helvetica, sans-serif; letter-spacing: -.04em; color: #24408e; }
+.simu .s-colis i { color: #d3202f; }
+.simu .s-tampon { position: absolute; left: 50%; bottom: 13%; translate: -50%; padding: calc(var(--k) * .8) calc(var(--k) * 2.4); border: calc(var(--k) * .6) solid; border-radius: calc(var(--k) * .8); color: #a32020; opacity: .72; font: 800 calc(var(--k) * 4.6)/1 var(--titre); rotate: 7deg; }
+.simu .s-petit { --h: 8.4rem; flex: none; }
+.simu .s-petit .s-colis { left: 10%; right: 10%; top: 33%; }
+.simu .s-petit .s-colis b { font-size: calc(var(--k) * 17); }
+
+/* L'envoi */
 .simu .s-retour { position: relative; display: grid; justify-items: center; gap: 1.2rem; padding: 2rem; overflow: hidden; }
-.simu .s-support { position: relative; isolation: isolate; display: grid; place-items: center; perspective: 1200px; --h: min(52vh, 30rem); }
-.simu .s-verdict { display: block; height: var(--h); aspect-ratio: .536; }
-.simu .s-verdict .en-boitier { display: block; width: 100%; height: 100%; }
-.simu .s-attend > * { visibility: hidden; }
-.simu .s-attend { border-radius: 3.8% / 2.3%; background: linear-gradient(160deg, #eef1f5, #b9c1cb 45%, #dde2e8); box-shadow: inset 0 0 0 .5rem #ffffff55, 0 1rem 2rem #0006; }
-.simu .s-dit { position: relative; display: grid; justify-items: center; gap: .5rem; min-height: 11.5rem; align-content: start; text-align: center; }
+.simu .s-support { position: relative; display: grid; place-items: center; --h: min(42vh, 22rem); min-height: var(--h); }
+.simu .s-support.s-vide .s-petit { --h: min(30vh, 15rem); }
+.simu .s-paquet-psa { position: relative; display: grid; place-items: center; height: var(--h); }
+.simu .s-paquet-psa > * { grid-area: 1 / 1; }
+.simu .s-dedans-psa { height: 74%; aspect-ratio: 245 / 337; }
+.simu .s-dedans-psa .visuel { height: 100%; border-radius: 4.6% / 3.4%; }
+.simu .s-parti { display: block; }
+.simu .s-chrono { font-variant-numeric: tabular-nums; }
+
+/* En haut de « Mes cartes » : ce qui revient de chez PSA, et ce qui y est encore. */
+.simu .s-chez-psa { display: grid; gap: 1.6rem; width: 100%; min-width: 0; }
+.simu .s-revenues { display: flex; align-items: center; gap: 1.6rem; }
+.simu .s-revenues > div { display: grid; justify-items: start; gap: .8rem; }
+.simu .s-revenues .bouton { padding: .7rem 1.4rem; border-radius: 12px; font-weight: 700; }
+.simu .s-revenues .s-carton { overflow: visible; rotate: -4deg; animation: simu-remuer 4.5s 1s ease-in-out infinite; }
+.simu .s-revenues .s-fois { right: -.6rem; top: -.6rem; background: var(--accent); color: var(--sur-accent); }
+@keyframes simu-remuer { 0%, 84%, 100% { transform: none; } 87% { transform: rotate(-4deg) translateY(-3px); } 91% { transform: rotate(4deg) translateY(-3px); } 95% { transform: rotate(-2deg); } }
+.simu .s-encours { min-width: 0; }
+.simu .s-encours ul { display: flex; gap: 1rem; margin: .8rem 0 0; padding: 0 0 .4rem; overflow-x: auto; list-style: none; scrollbar-width: thin; }
+.simu .s-encours li { flex: none; display: grid; justify-items: center; gap: .4rem; width: 5.4rem; font-variant-numeric: tabular-nums; }
+.simu .s-attendue { position: relative; display: block; width: 100%; border-radius: 4.6% / 3.4%; overflow: hidden; }
+.simu .s-attendue > .visuel { filter: grayscale(1) brightness(.62); }
+.simu .s-couleurs { position: absolute; inset: 0; clip-path: inset(calc(100% - var(--fait, 0) * 100%) 0 0); transition: clip-path 1s linear; }
+
+/* Les retours : le carton, puis les boîtiers l'un sous l'autre. On les fait glisser vers le haut ou vers le bas. */
+.simu .s-retours:not(.s-tirages) { --h: min(52vh, 38rem); position: relative; isolation: isolate; display: grid; justify-items: center; gap: 1.1rem; }
+.simu .s-quai { position: relative; isolation: isolate; z-index: 0; display: grid; place-items: center; width: 100%; height: calc(var(--h) + 2rem); }
+.simu .s-quai:has(.s-tenue, .s-partie-psa) { z-index: 2; } /* ce qu'on fait glisser passe devant les textes */
+.simu .s-tour { position: relative; height: var(--h); aspect-ratio: .6; perspective: 1400px; }
+.simu .s-glisse { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: translate .4s cubic-bezier(.3, 1.3, .5, 1); }
+.simu .s-glisse.s-tenue { transition: none; cursor: grabbing; }
+.simu .s-glisse:not(:last-child) { pointer-events: none; }
+.simu .s-glisse:disabled { opacity: 1; pointer-events: none; }
+.simu .s-glisse img { pointer-events: none; }
+.simu .s-glisse:focus-visible { outline: 2px solid var(--accent-texte); outline-offset: 6px; border-radius: 14px; }
+.simu .s-boitier-psa { background: none; }
+.simu .s-tenu { position: absolute; inset: 0; display: block; filter: drop-shadow(0 1rem 1.6rem #0007); }
+.simu .s-tenu .en-boitier { width: 100%; height: 100%; }
+.simu .s-glisse:not(:last-child) .s-tenu { transform: scale(calc(.93 + var(--leve, 0) * .07)); }
+.simu .s-verre { position: absolute; inset: 0; overflow: hidden; border-radius: 3.8% / 2.3%; pointer-events: none; }
+.simu .s-lueur { position: absolute; inset: -5% 0; width: 48%; opacity: 0; background: linear-gradient(90deg, #fff0, #fff6 35%, #fffc 50%, #fff6 65%, #fff0); mix-blend-mode: soft-light; }
+.simu .s-invite { animation: simu-inviter 2.6s 1.4s ease-in-out infinite; }
+.simu .s-invite:is(.s-tenue, :disabled) { animation: none; }
+@keyframes simu-inviter { 0%, 55%, 100% { transform: none; } 70% { transform: translateY(-5%); } 85% { transform: translateY(3%); } }
+.simu .s-quai .s-halo { width: calc(var(--h) * 1.75); transition: opacity .35s; }
+.simu .s-quai[data-eclat="0"] .s-halo { opacity: 0; }
+.simu .s-feux { position: fixed; z-index: -1; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
+.simu .s-retours > .s-boutons { justify-content: center; min-height: 3rem; }
+.simu .s-retours > .s-dit { z-index: 1; min-height: 9.6rem; }
+.simu .s-retours > .s-avance { min-height: 1.5rem; margin: 0; }
+.simu .s-dit .s-note-psa { font: 850 3.4rem/1 var(--titre); letter-spacing: -.04em; }
+.simu .s-note-psa[data-eclat="1"] { color: var(--e1); }
+.simu .s-note-psa[data-eclat="2"] { color: var(--e2); }
+.simu .s-note-psa[data-eclat="3"] { padding: .04em .28em .1em; border-radius: .2em; background: linear-gradient(105deg, #f2ab00, #ffd23f 28%, #fff3c2 47%, #ffd23f 64%, #eca200); color: #2a1b00; rotate: -2.5deg; box-shadow: 0 .08em .4em #0006; }
+.simu .s-mention { margin-top: .2rem; font-weight: 700; font-size: 1.15rem; }
+.simu .s-dit { position: relative; display: grid; justify-items: center; gap: .5rem; align-content: start; text-align: center; }
 .simu .s-dit h2 { font-size: 2.4rem; }
 .simu .s-dit .s-boutons { justify-content: center; margin-top: .7rem; }
 
@@ -386,11 +458,6 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 .simu .s-franchis :is(.bouton, .s-pris) { margin-top: .5rem; padding: .4rem 1rem; border-radius: 10px; font-weight: 700; }
 .simu .s-franchis .s-pris { padding-inline: 0; border: 1px solid transparent; color: var(--discret); font-weight: 400; }
 .simu .s-coche { display: grid; place-items: center; height: calc(var(--o) * .66); color: var(--accent-texte); font: 700 2.2rem/1 var(--titre); }
-.simu .s-dit .s-franchis { grid-template-columns: minmax(0, 22rem); justify-content: center; gap: 0; margin-top: 1rem; text-align: left; }
-.simu .s-dit .s-franchis > div { padding-left: calc(var(--objet) + .9rem); }
-.simu .s-dit .s-franchis h2 { font-size: 1.2rem; }
-.simu .s-dit .s-franchis ul { grid-template-columns: minmax(0, 1fr); }
-.simu .s-retour:has(.s-franchis) .s-support { --h: min(40vh, 25rem); }
 .simu .s-suivi { min-height: 1.45em; margin-top: -.6rem; color: var(--discret); line-height: 1.45; }
 .simu .s-suivi a { text-decoration: none; }
 .simu .s-suivi a:hover { text-decoration: underline; }
@@ -417,7 +484,6 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
   .simu .s-reste-a { grid-row: auto; grid-column: auto; display: block; text-align: left; font-size: .9375rem; }
   .simu .s-franchis { --objet: 6.4rem; grid-template-columns: minmax(0, 1fr); }
   .simu .s-franchis ul { grid-template-columns: minmax(0, 1fr); gap: 1.2rem; }
-  .simu .s-retour:has(.s-franchis) .s-support { --h: 34vh; }
   .simu .s-suivi { margin-top: 0; }
 }
 @media (max-width: 1240px) and (min-width: 701px) { .simu .s-tete { grid-template-columns: 1fr auto auto; row-gap: 0; } .simu .s-bourse { grid-column: 3; } .simu .s-nav { grid-row: 2; grid-column: 1 / -1; justify-self: center; } }
@@ -439,15 +505,20 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
   .simu .s-carnet { grid-template-columns: minmax(0, 1fr); gap: 1.1rem; padding: 1.2rem 1.1rem calc(var(--bas-ecran, 0px) + 1.2rem); }
   .simu .s-carnet > .s-carte { width: min(46vw, 12rem); margin: auto; }
   .simu .s-volet { text-align: center; }
-  .simu .s-gradation ul { text-align: left; }
-  .simu .s-gradation li { grid-template-columns: 1fr auto; gap: 0 .7rem; }
-  .simu .s-gradation li > :first-child { grid-row: 1; grid-column: 1; }
-  .simu .s-gradation li > :nth-child(2) { grid-row: 2; grid-column: 1; }
-  .simu .s-gradation li > :nth-child(3) { grid-row: 1; grid-column: 2; }
-  .simu .s-gradation li > :nth-child(4) { grid-row: 2; grid-column: 2; font-size: .875rem; }
   .simu .s-gradation .bouton { width: 100%; }
+  .simu .s-envoi { justify-content: center; }
+  .simu .s-colonne { height: 5rem; }
+  .simu .s-notes li { font-size: .8125rem; }
+  .simu .s-retours:not(.s-tirages) { --h: min(47dvh, 125vw); gap: .6rem; }
+  .simu .s-retours > .s-dit h2:not(.s-note-psa) { font-size: 1.75rem; }
+  .simu .s-dit .s-phrase { font-size: 1.05rem; }
+  .simu .s-dit .s-note-psa { font-size: 2.6rem; }
+  .simu .s-retours > .s-dit { min-height: 8rem; }
+  .simu .s-retours > .s-boutons { flex-wrap: nowrap; width: 100%; }
+  .simu .s-retours > .s-boutons .bouton { flex: 1; padding-inline: .6rem; }
+  .simu .s-revenues { gap: 1.2rem; }
   .simu .s-retour { padding: 1.4rem 1.1rem calc(var(--bas-ecran, 0px) + 1.4rem); }
-  .simu .s-support { --h: 44vh; }
+  .simu .s-support { --h: 38vh; }
   .simu .s-accueil { gap: 1rem; margin: .8rem auto 1.8rem; }
   .simu .s-genres { justify-self: stretch; }
   .simu .s-planche { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 1.5rem; }
