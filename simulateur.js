@@ -1,4 +1,4 @@
-// Ouverture de boosters et de coffrets pour de faux, payés en ColleDollars, la monnaie du jeu. Un endroit à part : rien ici ne touche à la collection.
+// Ouverture de boosters et de coffrets pour de faux, payés en euros pour de faux. Un endroit à part : rien ici ne touche à la collection.
 // Le portefeuille et les cartes gardées sont tenus par serveur/jeu.js ; le palmarès des tirages reste dans ce navigateur.
 import { creerPaquet, manier } from './paquet.js';
 import { rarete } from './raretes.js';
@@ -104,7 +104,7 @@ export function visees(lot, combien) {
 }
 
 /**
- * Les chances d'un booster inventé, un palier de prix après l'autre, du plus bas au plus haut : `p`, d'y trouver au moins une carte à `from` ColleDollars ou plus ;
+ * Les chances d'un booster inventé, un palier de prix après l'autre, du plus bas au plus haut : `p`, d'y trouver au moins une carte à `from` euros ou plus ;
  * `auMoins`, d'en trouver une dans `combien` boosters ; `attendu`, combien de cartes de ce prix en moyenne.
  */
 export function chancesParPrix(places, combien = 1) {
@@ -139,7 +139,7 @@ export function repartir(sets, boosters, hasard = Math.random) {
   return liste;
 }
 
-/** Ce qu'il y a dans le portefeuille, en ColleDollars : les mouvements, et les 5 de chaque heure écoulée. Sous zéro quand on a dépensé plus qu'on n'avait. */
+/** Ce qu'il y a dans le portefeuille, en euros : les mouvements, et les 5 de chaque heure écoulée. Sous zéro quand on a dépensé plus qu'on n'avait. */
 export const soldeDe = (c, maintenant) => (c.cents + c.hourly * Math.max(0, Math.floor((maintenant - c.since) / HEURE))) / 100;
 
 /** Le solde écrit, sans ses centimes à partir de 10 000 : il doit tenir en haut d'un téléphone. */
@@ -147,7 +147,7 @@ export function ecrireSolde(n) {
   return `${n < 0 ? '−' : ''}${dollars(Math.abs(n), Math.abs(n) < 10_000 ? 2 : 0)}`;
 }
 
-/** Dans combien de temps arrivent les ColleDollars de l'heure suivante. */
+/** Dans combien de temps arrivent les euros de l'heure suivante. */
 export function attente(c, maintenant) {
   const minutes = Math.ceil((HEURE - Math.max(0, maintenant - c.since) % HEURE) / 60_000);
   return minutes === 60 ? '1 h' : `${minutes} min`;
@@ -347,7 +347,7 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
     };
     const champ = h('input', { type: 'search', class: 's-chercher', placeholder: invite, 'aria-label': invite, autocomplete: 'off', oninput: filtrer });
     const hasard = h('button', { type: 'button', class: 'bouton', onclick: () => { const t = [...zone.querySelectorAll('.s-produit:not([hidden])')].filter((x) => !x.parentElement.parentElement.hidden); if (t.length) location.hash = t[Math.floor(Math.random() * t.length)].hash; } }, 'Au hasard');
-    return { zone, filtrer, el: [h('div', { class: 's-accueil' }, h('h1', {}, titre), !compte.boosters && h('p', { class: 's-bienvenue' }, `Tu démarres avec ${compte.start / 100} ColleDollars (${SIGNE}), et tu en gagnes ${compte.hourly / 100} toutes les heures, même quand ColleMon est fermé. Tu peux dépenser plus : ton solde passe alors sous zéro.`), h('div', { class: 's-outils' }, champ, hasard), outils), vide, zone] };
+    return { zone, filtrer, el: [h('div', { class: 's-accueil' }, h('h1', {}, titre), !compte.boosters && h('p', { class: 's-bienvenue' }, `Tu démarres avec ${compte.start / 100} €, et tu en gagnes ${compte.hourly / 100} toutes les heures, même quand ColleMon est fermé. Tu peux dépenser plus : ton solde passe alors sous zéro.`), h('div', { class: 's-outils' }, champ, hasard), outils), vide, zone] };
   }
   const rayon = (nom, tuiles) => h('section', { class: 's-rayon' }, h('h2', {}, nom), h('div', { class: 's-planche' }, tuiles));
   /** Les classiques : les vrais boosters, puis chaque sorte de coffret. */
@@ -527,7 +527,7 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
    * Un article `bug` est un coffret bugué ou mélangé (`mix`) : { line, rates, chance, real }, avec `normal()`, ce que contient le vrai, pour comparer.
    * Un booster ou un article à ouvrir. `quoi` : { titre, serie, cout(), prix, demande(), boosters() → [{ serie, places, art }], lot() → [[places, combien]], article, cadeau, creation }.
    * `reserve` : tout un lot mis de côté, déjà payé, { titre, boites, detail } ; ses boosters viennent de plusieurs séries, et ceux d'une création portent `apart` si leurs cartes ne comptent pas pour les paliers.
-   * `cadeau` : le palier qui l'offre ; il n'y a alors ni prix ni quantité. `creation` : un booster inventé, { name, line, apart, places }, dont les chances se disent en ColleDollars.
+   * `cadeau` : le palier qui l'offre ; il n'y a alors ni prix ni quantité. `creation` : un booster inventé, { name, line, apart, places }, dont les chances se disent en euros.
    * Trois temps : l'emballage fermé, les cartes, le résultat. Un article passe par l'étal, où ses boosters attendent d'être ouverts.
    */
   function ouverture(quoi) {
@@ -724,7 +724,7 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
       el.replaceChildren(h('h2', {}, titre), barres(el, [...(bug ? [{ cle: 'rentable', eclat: 'gain', nom: 'Rentable', auMoins: bug.chance, taux: `Les cartes valent en tout au moins ${dollars(quoi.cout())}` }] : []), ...lignes.map((l) => ({ ...l, nom: l.dieu ? etiquette(l.dieu.nom) : nomsRaretes(l.raretes), taux: l.dieu ? `${unSur(l.p)} : ${l.dieu.quoi}` : [frequence(l), fois(l)].filter(Boolean).join(', ') }))]),
         cartes.length > 0 && h('h3', {}, 'Les cartes à viser'),
         cartes.length > 0 && vitrine([...tauxDe.keys()], (c) => [h('strong', { class: 'nombre' }, pourcent(tauxDe.get(c))), h('span', { class: 'nombre' }, dollars(c.price.amount))]),
-        h('p', { class: 's-note' }, bug ? noteBug() : classique ? 'Toujours trois réimpressions différentes. On suppose que les trente sortent aussi souvent les unes que les autres : Pokémon ne publie pas ses taux.' : `Pokémon ne publie pas ses taux. ${recente ? 'Ceux-ci viennent de collectionneurs qui ont compté des milliers de boosters anglais.' : seule ? 'Pour cette époque, ce sont des estimations de collectionneurs.' : 'Pour les séries d’avant Épée et Bouclier, ce sont des estimations.'}${dieux.length ? dieux.every((l) => l.dieu.compte) ? ` Pour le ${dieux[0].dieu.nom}, le compte est de ${dieux[0].dieu.compte}.` : ` Ceux des ${dieux.at(-1).dieu.nom}s sont estimés : ils sont trop rares pour être bien comptés.` : ''} Une carte reverse compte au prix de la carte normale.`));
+        h('p', { class: 's-note' }, bug ? noteBug() : quoi.serie?.id === 'ast1' ? 'Série inventée pour ColleMon : ses cartes ordinaires viennent du bloc Méga-Évolution, les autres sont des créations. Leurs chances et leurs prix sont choisis pour le jeu.' : classique ? 'Toujours trois réimpressions différentes. On suppose que les trente sortent aussi souvent les unes que les autres : Pokémon ne publie pas ses taux.' : `Pokémon ne publie pas ses taux. ${recente ? 'Ceux-ci viennent de collectionneurs qui ont compté des milliers de boosters anglais.' : seule ? 'Pour cette époque, ce sont des estimations de collectionneurs.' : 'Pour les séries d’avant Épée et Bouclier, ce sont des estimations.'}${dieux.length ? dieux.every((l) => l.dieu.compte) ? ` Pour le ${dieux[0].dieu.nom}, le compte est de ${dieux[0].dieu.compte}.` : ` Ceux des ${dieux.at(-1).dieu.nom}s sont estimés : ils sont trop rares pour être bien comptés.` : ''} Une carte reverse compte au prix de la carte normale.`));
     }
 
     /** Le coffret fermé : il s'incline un peu dans la main, et s'ouvre d'un clic, dans un éclat de lumière. */

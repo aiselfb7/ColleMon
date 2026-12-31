@@ -204,7 +204,7 @@ function image(c, taille) {
     onload: (e) => { e.target.style.background = ''; e.target.classList.toggle('couchee', e.target.naturalWidth > e.target.naturalHeight); },
     onerror: (e) => {
       const petite = adresse(c.image, 'low'); // la grande image manque parfois
-      if (e.target.src === petite) boite.replaceChildren(vignette());
+      if (e.target.getAttribute('src') === petite) boite.replaceChildren(vignette()); // l'adresse telle qu'écrite : celles de la série inventée sont relatives
       else e.target.src = petite;
     },
   }));

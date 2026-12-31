@@ -125,6 +125,12 @@ export const TRENTE = { rgb: 3200, futur: 117, sar: 20, reimpression: 10, ar: 5 
 /** 30e anniversaire : cinq cartes brillantes, toujours dans cet ordre : deux holo, une holo, une AR ou une réimpression, une holo, un ex ou une carte alternative, et un Pikachu pour finir. */
 const trente = (_, id, t) => [place(2, COMMUNE), place(1, COMMUNE, [[t.reimpression, de('30th-c'), 2], [t.ar, rare('Illustration rare'), 2]]),
   place(1, RARE, [[t.rgb, rare('RGB Rare'), 3], [t.futur, rare('Futuristic Rare'), 3], [t.sar, rare('Illustration spéciale rare'), 3], [4, rare('Double rare'), 1]]), place(1, rare('Pikachu Rare'))];
+/** Astres Éternels, la série de ColleMon : les chances de Héros Transcendants, plus une Gardevoir ☆ et une carte presque introuvable. */
+function astres() {
+  const [dr, ur, ar, sar, hr] = PAR_SERIE_EV['me02.5'];
+  return [...base(4, 3), place(1, ORDINAIRE, [], true), place(1, ORDINAIRE, [[30000, rare('Éclipse RVB'), 3], [hr, rare('Méga Hyper Rare'), 3], [700, rare('Star'), 3], [sar, rare('Illustration spéciale rare'), 3], [ar, rare('Illustration rare'), 2]], true),
+    place(1, rare('Rare', 'Rare Holo'), [[29, rare('Mega Attack Rare'), 3], [ur, rare('Ultra Rare'), 2], [dr, rare('Double rare'), 1]])];
+}
 const ORDONNES = new Set(['30th']); // boosters dont chaque carte garde sa place
 
 // Petites séries à part.
@@ -133,6 +139,7 @@ const PARTICULIERES = {
   '30th-c': () => [place(3, () => true, [[1, () => true, 2]])], // booster des coffrets Ultra Premium : trois réimpressions, toujours
   dv1: () => [place(5, et(HOLO, sauf(secrete)), [[90, secrete, 3]])],
   dc1: () => [...base(4, 2), place(1, RARE, [[12, rare('Ultra Rare'), 2]])],
+  ast1: astres,
   det1: () => [place(2, COMMUNE), place(1, RARE), place(1, RARE, [[5, rare('Ultra Rare'), 2]])],
 };
 const EPOQUES = [[/^(base|neo)/, wotc], [/^ecard/, ecard], [/^ex\d/, ex], [/^(dp|pl)\d/, dp], [/^(hgss|col)/, hgss], [/^bw/, bw], [/^(xy|g1)/, xy], [/^sm/, sm], [/^swsh/, eb], [/^(sv|me)\d/, ev]];
@@ -159,6 +166,7 @@ const DIEUX = new Map(Object.entries({
   ],
   'sv10.5b': NOIR_ET_BLANC, 'sv10.5w': NOIR_ET_BLANC,
   'me02.5': [{ nom: 'God pack', sur: 2400, compte: '8 trouvés en 19 214 boosters', quoi: 'trois MAR et sept SAR', tirages: [[promises(3, MAR, 3), promises(7, SAR, 3)]] }],
+  ast1: [{ nom: 'God pack', sur: 2000, quoi: 'trois MAR et sept SAR', tirages: [[promises(3, MAR, 3), promises(7, SAR, 3)]] }],
 }));
 /** Le plus rare qu'on peut trouver dans cette série, ou null. */
 export const dieuDe = (id) => DIEUX.get(id)?.[0].nom ?? null;

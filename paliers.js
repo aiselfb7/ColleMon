@@ -13,7 +13,7 @@ export const compter = (n, unite) => `${n.toLocaleString('fr-FR')}\u00a0${n > 1 
 
 const SORTES = { etb: 'un ETB', display: 'un display', tin: 'une boîte en métal', blister: 'un blister', deck: 'un deck', case: 'une case' };
 const serieDe = (r, famille) => (famille === 'serie' || /^divers/.test(r.set.id) ? '' : ` ${r.set.name}`); // le palier d'une série dit déjà son nom, et un article hors série n'en a pas
-/** Ce que donne un palier, dans une phrase : « 10 C$ », « 2 boosters Jungle », « un ETB ». */
+/** Ce que donne un palier, dans une phrase : « 10 € », « 2 boosters Jungle », « un ETB ». */
 export function gain(r, famille) {
   if (r.type === 'money') return montant(r.amount);
   if (r.type === 'booster') return (r.count > 1 ? compter(r.count, 'booster') : 'un booster') + serieDe(r, famille);
@@ -25,10 +25,10 @@ export function contenu(r, famille) {
   return `${gain(r, famille).replace(/^une? (.)/, (_, x) => x.toUpperCase())}, ${compter(r.product.count, 'booster')}`;
 }
 
-/** Les ColleDollars à récupérer. */
+/** Les euros à récupérer. */
 export const somme = (gagnes) => gagnes.reduce((n, g) => n + (g.reward.amount ?? 0), 0);
 
-/** Tout ce qui est gagné, en une phrase : « 23 C$, 2 boosters et un ETB ». */
+/** Tout ce qui est gagné, en une phrase : « 23 €, 2 boosters et un ETB ». */
 export function bilan(gagnes) {
   const boosters = gagnes.reduce((n, { reward: r }) => n + (r.type === 'booster' ? r.count : 0), 0);
   const articles = gagnes.filter((g) => g.reward.type === 'item');
@@ -119,7 +119,7 @@ export function creerPaliers({ h, api, choix, image, imageArticle, annoncer, pho
     piece.style.visibility = 'hidden';
   }
 
-  /** Récupère des ColleDollars (`ids`, ou tous), puis `ranger` met la page à jour. En cas de refus, `relire` la redemande au serveur ; s'il ne répond pas non plus, `rendre` laisse réessayer. */
+  /** Récupère des euros (`ids`, ou tous), puis `ranger` met la page à jour. En cas de refus, `relire` la redemande au serveur ; s'il ne répond pas non plus, `rendre` laisse réessayer. */
   async function prendre(ids, pieces, ranger, relire, rendre) {
     try {
       const r = await api('POST', '/api/simulateur/paliers', ids ? { ids } : {});
@@ -131,7 +131,7 @@ export function creerPaliers({ h, api, choix, image, imageArticle, annoncer, pho
     } catch (e) { annoncer(e.message); await relire().catch(rendre); }
   }
 
-  /** « Récupérer » pour des ColleDollars, « Ouvrir » pour un cadeau. */
+  /** « Récupérer » pour des euros, « Ouvrir » pour un cadeau. */
   const bouton = (g, classe, recuperer) => (g.reward.type === 'money'
     ? h('button', { type: 'button', class: classe, 'aria-label': `Récupérer ${montant(g.reward.amount)} : ${nomPalier(g)}`, onclick: recuperer }, 'Récupérer')
     : h('a', { class: classe, href: lien('cadeau', g.id), 'aria-label': `Ouvrir ${gain(g.reward, g.family)} : ${nomPalier(g)}` }, 'Ouvrir'));
@@ -203,7 +203,7 @@ export function creerPaliers({ h, api, choix, image, imageArticle, annoncer, pho
     const promis = () => exemples([...d.general, ...d.regions]);
     const aOuvrir = () => h('a', { class: 'bouton fort s-tout', href: '#/simulateur' }, 'Choisir un booster');
     /** Rien d'ouvert encore : ce qu'on peut gagner. */
-    const accueil = () => h('section', { class: 's-gagnes' }, h('h1', {}, 'Des cadeaux à gagner'), h('p', { class: 's-bienvenue' }, 'Sors des cartes différentes : à chaque palier, tu gagnes des ColleDollars, des boosters ou un coffret.'), aOuvrir(),
+    const accueil = () => h('section', { class: 's-gagnes' }, h('h1', {}, 'Des cadeaux à gagner'), h('p', { class: 's-bienvenue' }, 'Sors des cartes différentes : à chaque palier, tu gagnes des euros, des boosters ou un coffret.'), aOuvrir(),
       h('ul', { class: 's-etagere s-peu' }, promis().map((g) => poser(g))));
 
     /** Où j'en suis, famille par famille. */
