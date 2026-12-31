@@ -5,7 +5,7 @@ import { rarete } from './raretes.js';
 import { booster, dieuDe, rentable, sortes, tirer } from './tirage.js';
 import { SIGNE, dollars, montant } from './monnaie.js';
 import { creerPaliers, nomPalier } from './paliers.js';
-import { pochette } from './pochettes.js';
+import { devanture, pochette } from './pochettes.js';
 import { eclatDe, examenDe, lireNote, nomNote } from './notes.js';
 import { creerRetours } from './retours.js';
 
@@ -317,6 +317,7 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
   /** La photo d'un coffret bugué : l'image se dédouble en rouge et en bleu, et des tranches se décalent. */
   const SAUTS = [[[.88, 8, 80, -1], [.91, 38, 40, 1.3], [.94, 24, 70, -.5]], [[.87, 72, 8, 1.1], [.92, 52, 42, -1.4], [.95, 85, 4, .6]]]; // [quand, haut et bas de la tranche en %, décalage]
   function buguee(box, taille) {
+    if (box.mix) return caisse(box, taille);
     const vue = () => imageArticle(box, {}, taille);
     const debut = -Math.random() * 4600; // deux coffrets ne sautent pas ensemble
     return h('span', { class: 's-bug' }, vue(), SAUTS.map((sauts) => {
@@ -324,6 +325,14 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
       if (!calme()) tranche.animate([{}, ...sauts.map(([offset, haut, bas, x]) => ({ offset, clipPath: `inset(${haut}% -10% ${bas}% -10%)`, transform: `translateX(${x}rem)` })), { offset: .97 }, {}].map((k) => ({ ...k, easing: 'steps(1)' })), { duration: 4600, iterations: Infinity, delay: debut });
       return tranche;
     }));
+  }
+  /** Un coffret mélangé : des boosters de plusieurs séries qui dépassent d'une boîte à son nom. */
+  function caisse(box, taille) {
+    const vue = imageArticle(box, {}, taille);
+    const devant = vue.querySelector('.devant');
+    devant.classList.add('s-caisse');
+    devanture(box.id, taille === 'zoom' ? 1100 : 640).then((url) => devant.replaceChildren(h('img', { src: url, alt: '', draggable: 'false' })));
+    return vue;
   }
   const prixDe = (p) => p && h('span', { class: 's-prix nombre' }, dollars(p.amount));
 
@@ -515,7 +524,7 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
   // --- L'ouverture ---------------------------------------------------------------
 
   /**
-   * Un article `bug` est un coffret bugué : { line, rates, chance, real }, avec `normal()`, le lot du vrai coffret, pour comparer.
+   * Un article `bug` est un coffret bugué ou mélangé (`mix`) : { line, rates, chance, real }, avec `normal()`, ce que contient le vrai, pour comparer.
    * Un booster ou un article à ouvrir. `quoi` : { titre, serie, cout(), prix, demande(), boosters() → [{ serie, places, art }], lot() → [[places, combien]], article, cadeau, creation }.
    * `reserve` : tout un lot mis de côté, déjà payé, { titre, boites, detail } ; ses boosters viennent de plusieurs séries, et ceux d'une création portent `apart` si leurs cartes ne comptent pas pour les paliers.
    * `cadeau` : le palier qui l'offre ; il n'y a alors ni prix ni quantité. `creation` : un booster inventé, { name, line, apart, places }, dont les chances se disent en ColleDollars.
@@ -654,7 +663,7 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
         for (const [k, b] of prets.entries()) b.art = suite[k];
         objet.eventail(prets);
       } }, photo(a, quoi.serie, 'photo'))));
-      const panneau = h('div', { class: 's-panneau' }, h('h1', { class: `s-titre${article || creation || reserve ? '' : ' s-logo'}` }, reserve ? reserve.titre : article ? article.name : creation ? h('span', { class: 's-logo' }, creation.name) : logo(quoi.serie), (creation || (article ? !/^divers/.test(article.set.id) : classique)) && h('span', { class: 's-sous-titre' }, creation ? creation.line : bug ? bug.line : article ? article.set.name : 'Collection Classique, trois réimpressions')),
+      const panneau = h('div', { class: 's-panneau' }, h('h1', { class: `s-titre${article || creation || reserve ? '' : ' s-logo'}` }, reserve ? reserve.titre : article ? article.name : creation ? h('span', { class: 's-logo' }, creation.name) : logo(quoi.serie), (creation || bug || (article ? !/^divers/.test(article.set.id) : classique)) && h('span', { class: 's-sous-titre' }, creation ? creation.line : bug ? bug.line : article ? article.set.name : 'Collection Classique, trois réimpressions')),
         (article || reserve) && contenu(),
         h('div', { class: 's-action' }, quantites, h('div', { class: 's-lancer' }, bouton, cout), !reserve && cote, aide), !article && !creation && !reserve && suivi, chances);
       const table = h('div', { class: 's-table' }, h('div', { class: 's-gauche' }, scene, illustrations), panneau);
@@ -667,7 +676,7 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
       const series = Map.groupBy(prets, (b) => b.serie.id);
       const incertain = article?.sets.length > 1 && article.sets.some((s) => !s.count);
       return h('section', { class: 's-dedans' },
-        h('ul', { class: 's-lots' }, [...series.values()].map((l) => h('li', {}, h('span', { class: 's-mini' }, photo(l[0].art, l[0].serie, 'photo')), h('span', {}, h('strong', {}, pluriel(l.length, 'booster')), l[0].serie.name))),
+        h('ul', { class: 's-lots' }, series.size > 10 ? h('li', { class: 's-foule' }, h('span', {}, h('strong', {}, pluriel(prets.length, 'booster')), `de ${series.size} séries`), h('span', { class: 's-minis' }, [...series.values()].map((l) => h('span', { title: l[0].serie.name }, photo(l[0].art, l[0].serie, 'photo'))))) : [...series.values()].map((l) => h('li', {}, h('span', { class: 's-mini' }, photo(l[0].art, l[0].serie, 'photo')), h('span', {}, h('strong', {}, pluriel(l.length, 'booster')), l[0].serie.name))),
           reserve?.detail,
           article?.content.cards.length > 0 && h('li', {}, h('span', { class: 's-mini s-promos' }, article.content.cards.slice(0, 3).map((c) => image(c, 'low'))), h('span', {}, h('strong', {}, pluriel(article.promos, 'carte'), ' promo'), article.content.choice ? `parmi ${article.content.cards.length}` : article.content.cards.slice(0, 2).map((c) => c.name).join(', ')))),
         incertain && h('p', { class: 'petit discret' }, 'La répartition exacte entre les séries n’est pas connue : elle change à chaque ouverture.'));
@@ -697,10 +706,16 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
       h('p', { class: 's-note' }, `Booster inventé pour ColleMon, avec de vraies cartes à leur prix du jour. En moyenne, il en contient pour ${dollars(valeurMoyenne(places))}. Une carte dix fois plus chère est cent fois plus rare.${creation.apart ? ' Celles-ci ne comptent pas pour les paliers : à ce prix-là, ce serait trop facile.' : ''}`));
     }
 
+    /** Ce qui distingue ce coffret du vrai : ses chances, et parfois ses boosters. */
+    function noteBug() {
+      const contenu = (sets) => sets.map((s) => `${s.count} ${quoi.nomDe(s.id)}`).join(', ').replace(/, ([^,]*)$/, ' et $1');
+      const autre = !article.mix && contenu(bug.real) !== contenu(article.sets);
+      return `${article.mix ? 'Coffret inventé' : 'Coffret déréglé exprès'} pour ColleMon, avec de vraies cartes à leur prix du jour.${autre ? ` Le vrai contient ${pluriel(bug.real.reduce((n, s) => n + s.count, 0), 'booster')} : ${contenu(bug.real)}.` : ''}`;
+    }
     function montrerChances(el, lot, titre) {
       const lignes = chancesDe(lot);
       const avant = new Map(bug ? chancesDe(quoi.normal()).map((l) => [l.cle, l]) : []);
-      const fois = (l) => { const x = l.p / avant.get(l.cle)?.p; return x > 1.5 ? `${Math.round(x)} fois plus que dans la vraie` : ''; };
+      const fois = (l) => { const x = l.p / avant.get(l.cle)?.p; return x > 1.5 ? `${Math.round(x)} fois plus qu’en vrai` : ''; };
       const cartes = visees(lot, 5);
       const seule = lot.length === 1;
       const recente = quoi.recente();
@@ -709,7 +724,7 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
       el.replaceChildren(h('h2', {}, titre), barres(el, [...(bug ? [{ cle: 'rentable', eclat: 'gain', nom: 'Rentable', auMoins: bug.chance, taux: `Les cartes valent en tout au moins ${dollars(quoi.cout())}` }] : []), ...lignes.map((l) => ({ ...l, nom: l.dieu ? etiquette(l.dieu.nom) : nomsRaretes(l.raretes), taux: l.dieu ? `${unSur(l.p)} : ${l.dieu.quoi}` : [frequence(l), fois(l)].filter(Boolean).join(', ') }))]),
         cartes.length > 0 && h('h3', {}, 'Les cartes à viser'),
         cartes.length > 0 && vitrine([...tauxDe.keys()], (c) => [h('strong', { class: 'nombre' }, pourcent(tauxDe.get(c))), h('span', { class: 'nombre' }, dollars(c.price.amount))]),
-        h('p', { class: 's-note' }, bug ? `Coffret déréglé exprès pour ColleMon, avec de vraies cartes à leur prix du jour. En vrai, la ${bug.real} contient 29 boosters 30ᵉ Anniversaire et un seul de réimpressions.` : classique ? 'Toujours trois réimpressions différentes. On suppose que les trente sortent aussi souvent les unes que les autres : Pokémon ne publie pas ses taux.' : `Pokémon ne publie pas ses taux. ${recente ? 'Ceux-ci viennent de collectionneurs qui ont compté des milliers de boosters anglais.' : seule ? 'Pour cette époque, ce sont des estimations de collectionneurs.' : 'Pour les séries d’avant Épée et Bouclier, ce sont des estimations.'}${dieux.length ? dieux.every((l) => l.dieu.compte) ? ` Pour le ${dieux[0].dieu.nom}, le compte est de ${dieux[0].dieu.compte}.` : ` Ceux des ${dieux.at(-1).dieu.nom}s sont estimés : ils sont trop rares pour être bien comptés.` : ''} Une carte reverse compte au prix de la carte normale.`));
+        h('p', { class: 's-note' }, bug ? noteBug() : classique ? 'Toujours trois réimpressions différentes. On suppose que les trente sortent aussi souvent les unes que les autres : Pokémon ne publie pas ses taux.' : `Pokémon ne publie pas ses taux. ${recente ? 'Ceux-ci viennent de collectionneurs qui ont compté des milliers de boosters anglais.' : seule ? 'Pour cette époque, ce sont des estimations de collectionneurs.' : 'Pour les séries d’avant Épée et Bouclier, ce sont des estimations.'}${dieux.length ? dieux.every((l) => l.dieu.compte) ? ` Pour le ${dieux[0].dieu.nom}, le compte est de ${dieux[0].dieu.compte}.` : ` Ceux des ${dieux.at(-1).dieu.nom}s sont estimés : ils sont trop rares pour être bien comptés.` : ''} Une carte reverse compte au prix de la carte normale.`));
     }
 
     /** Le coffret fermé : il s'incline un peu dans la main, et s'ouvre d'un clic, dans un éclat de lumière. */
@@ -1087,7 +1102,7 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
     let tires;
     const tout = cle === 'tout' && piles.length > 1;
     const boites = piles.filter((p) => p.box).reduce((n, p) => n + p.qty, 0);
-    const quoi = { reserve: { titre: tout ? 'Toute ta réserve' : piles[0].name, boites, detail: boites > 0 && tout && h('li', {}, h('span', { class: 's-mini' }, imageArticle(piles.find((p) => p.box).box, {})), h('span', {}, h('strong', {}, pluriel(boites, 'coffret')), 'dont les boosters sont comptés ici')) },
+    const quoi = { reserve: { titre: tout ? 'Toute ta réserve' : piles[0].name, boites, detail: boites > 0 && tout && h('li', {}, h('span', { class: 's-mini' }, piles.find((p) => p.box).box.mix ? caisse(piles.find((p) => p.box).box, 'photo') : imageArticle(piles.find((p) => p.box).box, {})), h('span', {}, h('strong', {}, pluriel(boites, 'coffret')), 'dont les boosters sont comptés ici')) },
       serie: { id: 'reserve', booster: { arts: [] } }, prix: { kind: 'reserve' }, cout: () => piles.reduce((n, p) => n + Math.round(p.paid * 100), 0) / 100, demande: () => ({ reserve: piles.flatMap((p) => p.ids) }),
       recente: () => recentes([...new Set(tires.filter((b) => !b.serie.booster.invente).map((b) => b.serie.id))]),
       lot: () => [...Map.groupBy(tires.filter((b) => !b.serie.booster.invente), (b) => b.places)].map(([places, l]) => [places, l.length]),
@@ -1103,11 +1118,11 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
   }
   async function dedans(article, cadeau) {
     const { bug } = article;
-    const vraies = new Map(await Promise.all(article.sets.map(async (s) => [s.id, await lire(s.id)])));
-    const series = bug ? new Map([...vraies].map(([id, { serie }]) => [id, { serie, places: booster(id, serie.cards, bug.rates) }])) : vraies;
+    const vraies = new Map(await Promise.all([...new Set([...article.sets, ...(bug?.real ?? [])].map((s) => s.id))].map(async (id) => [id, await lire(id)])));
+    const series = bug ? new Map(article.sets.map(({ id }) => [id, vraies.get(id).serie]).map(([id, serie]) => [id, { serie, places: booster(id, serie.cards, bug.rates) }])) : vraies;
     let tirees; // séries des boosters de cette ouverture
     const quoi = { article, cadeau, serie: article.set, recente: () => recentes([...series.keys()]), prix: article.cost, cout: () => (cadeau ? 0 : article.cost.amount), demande: () => (cadeau ? { gift: cadeau.id } : bug ? { creation: bug.id } : { item: article.id }),
-      normal: () => [[vraies.get('30th').places, 29], [vraies.get('30th-c').places, 1]],
+      normal: () => bug.real.map((s) => [vraies.get(s.id).places, s.count]), nomDe: (id) => vraies.get(id).serie.name,
       lot: () => [...Map.groupBy(tirees, (x) => x)].map(([x, l]) => [series.get(x).places, l.length]),
       boosters: () => { tirees = repartir(article.sets, article.count); const vues = new Map([...series].map(([x, { serie }]) => [x, auHasard(serie.booster.arts, tirees.filter((y) => y === x).length)])); return tirees.map((x) => { const { serie, places } = series.get(x); return { serie, places, art: vues.get(x).pop() }; }); },
       promos: () => { const cartes = [...article.content.cards]; while (article.content.choice && cartes.length > article.content.choice) cartes.splice(Math.floor(Math.random() * cartes.length), 1); return cartes.map((c) => ({ carte: c.reprint ? { ...c, price: null } : c, reverse: false, eclat: 0, sur: 1, promo: true })); } };

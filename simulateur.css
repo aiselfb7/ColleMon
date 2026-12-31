@@ -75,6 +75,10 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 /* Les coffrets bugués : un bord rouge, un bord bleu, et deux tranches qui sautent de temps en temps. */
 .simu .s-creations .s-planche:has(.s-bug) { grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }
 .simu .s-creations .s-objet:has(.s-bug) { height: 13.5rem; }
+.simu .s-creations .s-objet:has(.s-caisse) { height: 16rem; }
+.simu .s-creations .s-objet > .visuel.article:has(.s-caisse) { height: 15rem; }
+.simu .s-objet > .visuel.article > .compose:has(.s-caisse) { width: auto; height: 100%; max-width: 100%; }
+.simu .s-caisse > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .simu .s-bug { position: relative; display: block; width: 100%; height: 100%; }
 .simu .s-objet > .s-bug { height: 12.4rem; }
 .simu .s-bug .visuel.article { width: 100%; height: 100%; aspect-ratio: auto; overflow: visible; }
@@ -172,6 +176,11 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 .simu .s-lots { display: grid; gap: .8rem; margin: 0; padding: 0; list-style: none; }
 .simu .s-lots li { display: grid; grid-template-columns: 4.6rem 1fr; align-items: center; gap: 1rem; }
 .simu .s-lots li > :last-child { display: grid; line-height: 1.35; }
+.simu .s-lots li.s-foule { grid-template-columns: 1fr; gap: .7rem; }
+.simu .s-foule > :first-child { display: grid; line-height: 1.35; }
+.simu .s-lots .s-minis { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.1rem, 1fr)); gap: .45rem; }
+.simu .s-minis > span { height: 3.9rem; }
+.simu .s-minis img { width: 100%; height: 100%; object-fit: contain; }
 .simu .s-mini { display: flex; justify-content: center; height: 4.4rem; }
 .simu .s-mini > img { height: 100%; max-width: 100%; object-fit: contain; }
 .simu .s-promos .visuel { flex: none; width: 2.9rem; height: 4rem; border-radius: 4px; }
@@ -591,6 +600,10 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 }
 @media (max-width: 700px) {
   .simu .s-pastille { margin-left: .25rem; }
+  .simu .s-creations .s-planche:has(.s-bug, .s-caisse) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .simu .s-creations .s-objet:has(.s-bug, .s-caisse) { height: 9.6rem; }
+  .simu .s-creations .s-objet > .s-bug, .simu .s-creations .s-objet > .visuel.article:has(.s-caisse) { height: 9rem; }
+  .simu .s-creations .s-bug .detouree { width: min(100%, calc(9rem * var(--ratio))); }
   .simu .s-reserves { --o: 7.6rem; }
   .simu .s-reserves .s-objet .s-bug { height: 9.5rem; }
   .simu .s-reserves .s-bug .detouree { width: min(100%, calc(9.5rem * var(--ratio))); }

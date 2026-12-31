@@ -123,7 +123,7 @@ function ev(cartes, id) {
 /** Une belle carte du booster 30e anniversaire : une sur combien. Les coffrets bugués ont les leurs (creations.js). */
 export const TRENTE = { rgb: 3200, futur: 117, sar: 20, reimpression: 10, ar: 5 };
 /** 30e anniversaire : cinq cartes brillantes, toujours dans cet ordre : deux holo, une holo, une AR ou une réimpression, une holo, un ex ou une carte alternative, et un Pikachu pour finir. */
-const trente = (_, id, t = TRENTE) => [place(2, COMMUNE), place(1, COMMUNE, [[t.reimpression, de('30th-c'), 2], [t.ar, rare('Illustration rare'), 2]]),
+const trente = (_, id, t) => [place(2, COMMUNE), place(1, COMMUNE, [[t.reimpression, de('30th-c'), 2], [t.ar, rare('Illustration rare'), 2]]),
   place(1, RARE, [[t.rgb, rare('RGB Rare'), 3], [t.futur, rare('Futuristic Rare'), 3], [t.sar, rare('Illustration spéciale rare'), 3], [4, rare('Double rare'), 1]]), place(1, rare('Pikachu Rare'))];
 const ORDONNES = new Set(['30th']); // boosters dont chaque carte garde sa place
 
@@ -163,21 +163,32 @@ const DIEUX = new Map(Object.entries({
 /** Le plus rare qu'on peut trouver dans cette série, ou null. */
 export const dieuDe = (id) => DIEUX.get(id)?.[0].nom ?? null;
 
+/** Les chances d'une place, multipliées selon leur éclat ; elles laissent toujours un peu de place à la carte ordinaire. */
+function forcer(chances, { holos = 1, belles = 1, rares = 1 }) {
+  const fois = (x) => [1, holos, belles, rares][x.eclat];
+  const part = (l) => l.reduce((n, x) => n + 1 / x.sur, 0);
+  const [autres, voulues] = [chances.filter((x) => fois(x) === 1), chances.filter((x) => fois(x) !== 1).map((x) => ({ ...x, sur: x.sur / fois(x) }))];
+  const trop = part(voulues) / (.95 - part(autres));
+  return voulues.length && part(chances) < .95 ? chances.map((x) => (fois(x) === 1 ? x : { ...x, sur: x.sur / fois(x) * Math.max(1, trop) })) : chances;
+}
+
 /**
  * Les places d'un booster de cette série, avec les cartes possibles pour chacune, ou null si on ne sait pas le remplir.
- * `taux` : les chances d'un booster bugué, à la place des siennes ; seul celui des 30 ans sait en tenir compte (voir TRENTE).
+ * `taux` : ce qui le dérègle. `holos`, `belles` et `rares` : combien de fois plus de cartes d'éclat 1, 2 et 3 ; `dieu` : un God pack sur combien, s'il en a ; le reste remplace les chances des 30 ans (voir TRENTE).
  * `dieux` : ses God packs, [{ nom, quoi, compte, chance, sur, places }] ; `chance` d'en avoir un de ce nom, et un `sur` combien a justement ces places.
  */
-export function booster(id, cartes, taux) {
+export function booster(id, cartes, taux = {}) {
   const recette = PARTICULIERES[id] ?? EPOQUES.find(([re]) => re.test(id))?.[1];
   if (!recette) return null;
   const jouables = cartes.filter((c) => !/^(sve|mee)$/.test(c.setId)); // l'énergie de base n'est pas comptée
-  const remplir = (places) => places.map((p) => ({ n: p.n, reverse: p.reverse, sinon: jouables.filter(p.sinon), chances: p.chances.map(([sur, test, eclat]) => ({ sur, eclat, cartes: jouables.filter(test) })).filter((x) => x.cartes.length) }));
+  const remplir = (places) => places.map((p) => ({ n: p.n, reverse: p.reverse, sinon: jouables.filter(p.sinon), chances: forcer(p.chances.map(([sur, test, eclat]) => ({ sur, eclat, cartes: jouables.filter(test) })).filter((x) => x.cartes.length), taux) }));
   const complet = (places) => places.every((p) => p.sinon.length);
-  const places = remplir(recette(jouables, id, taux));
+  const places = remplir(recette(jouables, id, { ...TRENTE, ...taux }));
   for (const p of places) if (!p.sinon.length) p.sinon = jouables.filter(HOLO); // La Voie du Maître et Pokémon GO n'ont que des rares holo
   if (!complet(places)) return null;
-  const dieux = (DIEUX.get(id) ?? []).flatMap(({ tirages, sur, ...d }) => tirages.map((t) => ({ ...d, chance: 1 / sur, sur: sur * tirages.length, places: remplir(t) })));
+  const connus = DIEUX.get(id) ?? [];
+  const plus = taux.dieu ? 1 / taux.dieu / connus.reduce((n, d) => n + 1 / d.sur, 0) : 1; // entre eux, ils gardent leurs proportions
+  const dieux = connus.flatMap(({ tirages, sur, ...d }) => tirages.map((t) => ({ ...d, chance: plus / sur, sur: sur * tirages.length / plus, places: remplir(t) })));
   return Object.assign(places, { ordonne: ORDONNES.has(id), dieux: dieux.filter((d) => complet(d.places)) });
 }
 
@@ -227,7 +238,7 @@ export function tirer(places, hasard = Math.random) {
  */
 export const rentable = (places, prix, combien = 1, crans) => rentables([[places, combien]], prix * combien, crans);
 
-/** La même chose pour un lot de boosters différents, [[places, combien], …], face à son prix en tout. Les cartes ordinaires y comptent aussi ; un God pack, non. */
+/** La même chose pour un lot de boosters différents, [[places, combien], …], face à son prix en tout. Les cartes ordinaires et les God packs y comptent aussi. */
 export function rentables(lot, prix, crans = 700) {
   const cran = prix / crans;
   const ensemble = (a, b) => {
@@ -236,7 +247,7 @@ export function rentables(lot, prix, crans = 700) {
     return r;
   };
   const fois = (un, n) => (n === 1 ? un : n % 2 ? ensemble(un, fois(un, n - 1)) : fois(ensemble(un, un), n / 2));
-  const booster = (places) => places.map((p) => {
+  const ordinaire = (places) => places.map((p) => {
     const carte = new Float64Array(crans);
     const reste = 1 - p.chances.reduce((n, x) => n + 1 / x.sur, 0);
     for (const x of reste > 1e-9 ? [...p.chances, { sur: 1 / reste, cartes: p.sinon }] : p.chances) x.cartes.forEach((c, i) => {
@@ -248,5 +259,6 @@ export function rentables(lot, prix, crans = 700) {
     });
     return fois(carte, p.n);
   }).reduce(ensemble);
+  const booster = (places) => sortes(places).reduce((r, [part, sorte]) => { ordinaire(sorte).forEach((x, i) => { r[i] += part * x; }); return r; }, new Float64Array(crans));
   return Math.max(0, 1 - lot.map(([places, combien]) => fois(booster(places), combien)).reduce(ensemble).reduce((n, x) => n + x, 0));
 }

@@ -40,6 +40,37 @@ const POCHETTES = {
   recre: { titre: ['Cour de', 'récré'], teintes: ['#1c2b33', '#4f7480', '#fff7dd'], scene: 'marelle', cases: entieres('base/base1/2', 'base/base1/4') },
   dieu: { titre: ['God pack'], teintes: ['#3a2100', '#ffb800', '#fff6c2'], scene: 'rayons', cases: entieres('sv/sv02/203', 'sv/sv03.5/173', 'sv/sv03.5/168', 'sv/sv03.5/170', 'sv/sv03.5/166', 'sv/sv06/188', 'sv/sv04/199', 'sv/sv08.5/161', 'sv/sv03.5/199', 'me/me02.5/276') },
   coffre: { titre: ['Coffre-', 'fort'], teintes: ['#14181d', '#7d8895', '#ffe07a'], scene: 'acier', cases: [] },
+  megas: { titre: ['Méga'], teintes: ['#0c1f4f', '#ff3d6e', '#bff6ff'], cases: [['me/me02.5/290', .5, .33, 1.12], ['me/me02/125', .5, .33, 1.12], ['me/me02.5/269', .5, .33, 1.12]] },
+  duos: { titre: ['Duos'], teintes: ['#3b0a3f', '#ff6a3d', '#ffe1f0'], cases: [['sm/sm12/216', .5, .3, 1.12], ['sm/sm9/170', .5, .33, 1.12], ['sm/sm12/214', .5, .32, 1.12]] },
+  chromatiques: { titre: ['Chroma-', 'tiques'], teintes: ['#0b3a4a', '#4fd6c8', '#fff3fb'], cases: [['sv/sv04.5/232', .5, .32, 1.12], ['sv/sv04.5/233', .5, .32, 1.12], ['sv/sv04.5/174', .5, .32, 1.12]] },
+  'arc-en-ciel': { titre: ['Arc-', 'en-ciel'], teintes: ['#2a0f4d', '#ff8fb8', '#d6fff4'], cases: [['swsh/swsh12.5/GG44', .5, .32, 1.12], ['swsh/swsh4/188', .5, .33, 1.12], ['sm/sm10/224', .5, .33, 1.12]] },
+  gx: { titre: ['EX et GX'], teintes: ['#0a1d4a', '#e5357a', '#cfe4ff'], cases: [['xy/xy1/146', .48, .3, 1.2], ['sm/sm12/214', .5, .32, 1.12], ['xy/xy6/104', .43, .21, 1.3]] },
+  etoiles: { titre: ['Pokémon ☆'], teintes: ['#0a0f2e', '#3f4fb5', '#ffe58a'], cases: [['ex/ex8/107', .5, .26, 1.3], ['ex/ex13/103', .5, .34, 1.3], ['ex/ex15/101', .5, .34, 1.3]] },
+  starters: { titre: ['Premiers', 'partenaires'], teintes: ['#0b3a1f', '#3fae4f', '#ffe9a0'], cases: [['sv/sv03.5/166', .5, .33, 1.12], ['base/base1/46', .5, .3, 1.35], ['sv/sv03.5/170', .44, .39, 1.25]] },
+  mew: { titre: ['Mew et', 'Mewtwo'], teintes: ['#2b0f4a', '#e27bd0', '#ffe3fb'], cases: [['sv/sv03.5/205', .5, .33, 1.12], ['sv/sv10/231', .49, .27, 1.15], ['sv/sv04.5/232', .5, .32, 1.12]] },
+  ectoplasma: { titre: ['Ectoplasma'], teintes: ['#1a0633', '#7a3be0', '#e3c7ff'], cases: [['swsh/swsh8/271', .5, .31, 1.12], ['me/me02.5/284', .485, .3, 1.14], ['sm/sm9/165', .5, .33, 1.12]] },
+  rayquaza: { titre: ['Rayquaza'], teintes: ['#02331f', '#12a05a', '#ffe58a'], cases: [['swsh/swsh7/218', .59, .45, 1.35], ['ex/ex8/107', .5, .26, 1.3], ['swsh/swsh4/138', .5, .3, 1.2]] },
+  lugia: { titre: ['Lugia', 'et Ho-Oh'], teintes: ['#0b1f4d', '#6f86c9', '#ffe2b0'], cases: [['sv/sv10/230', .5, .3, 1.12], ['swsh/swsh12/186', .44, .4, 1.15]] },
+  gardevoir: { titre: ['Gardevoir'], teintes: ['#0b3a33', '#3fbf95', '#ffe0ef'], cases: [['sv/sv01/245', .5, .33, 1.12], ['me/me01/178', .5, .33, 1.12], ['sv/sv04.5/233', .5, .32, 1.12]] },
+  lucario: { titre: ['Lucario'], teintes: ['#06183f', '#2f7de0', '#ffe9a0'], cases: [['me/me01/179', .5, .4, 1.12], ['sm/sm10/224', .5, .33, 1.12], ['sv/sv04.5/174', .5, .32, 1.12]] },
+  oiseaux: { titre: ['Oiseaux', 'légendaires'], teintes: ['#3a1200', '#f0a51d', '#c9f0ff'], cases: [['swsh/swsh6/170', .5, .33, 1.12], ['swsh/swsh6/172', .5, .33, 1.12], ['swsh/swsh6/174', .5, .33, 1.12]] },
+  dragons: { titre: ['Dragons'], teintes: ['#24104d', '#e0762a', '#ffe3b0'], cases: [['me/me02.5/290', .5, .33, 1.12], ['sv/sv10/232', .5, .245, 1.14], ['me/me02.5/271', .5, .33, 1.12]] },
+  quitte: { titre: ['Quitte', 'ou double'], teintes: ['#3a0010', '#d8263c', '#ffffff'], cases: [['base/base1/46', .5, .3, 1.3], ['swsh/swsh7/215', .66, .26, 1.5]] },
+  ticket: { titre: ['Ticket à', 'gratter'], teintes: ['#05333d', '#2fbf6b', '#fff59b'], scene: 'rayons', cases: entieres('base/base1/46', 'base/base1/58', 'neo/neo1/70', 'base/base1/63', 'base/base1/4', 'base/base1/44', 'ex/ex6/74', 'base/base1/35', 'pl/pl2/112', 'hgss/hgss1/78') },
+  'gros-lot': { titre: ['Le gros', 'lot'], teintes: ['#0f0a24', '#8d6bff', '#ffe07a'], scene: 'rayons', cases: entieres('sv/sv10/231', 'ex/ex8/107', 'swsh/swsh8/271', 'me/me02/125', 'base/base1/2', 'swsh/swsh7/218', 'me/me02.5/276', 'sv/sv03.5/199', 'swsh/swsh7/215', 'base/base1/4') },
+};
+
+/** Les boîtes des coffrets mélangés : même principe, avec une seule illustration derrière le titre. */
+const CAISSES = {
+  'mix-petit': { titre: ['Le petit', 'mélange'], teintes: ['#06303a', '#17a3a8', '#c9fff2'], cases: [['sv/sv07/143', .5, .5, 1.1]] },
+  'mix-chacun': { titre: ['Un de', 'chaque'], teintes: ['#1b1147', '#6a4dff', '#d9f3ff'], cases: [['sv/sv08/238', .5, .4, 1.1]] },
+  'mix-dieux': { titre: ['Caisse des', 'God packs'], teintes: ['#3a2100', '#ffb800', '#fff6c2'], cases: [['sv/sv08.5/161', .5, .34, 1.1]] },
+  'mix-dracaufeu': { titre: ['Chasse au', 'Dracaufeu'], teintes: ['#3a0700', '#f0561d', '#ffe08a'], cases: [['sv/sv03.5/199', .55, .34, 1.15]] },
+  'mix-evoli': { titre: ['La caisse', 'd’Évoli'], teintes: ['#3b1d0a', '#c9874a', '#ffe9c4'], cases: [['sv/sv06/188', .5, .34, 1.1]] },
+  'mix-anniversaires': { titre: ['Joyeux', 'anniversaire'], teintes: ['#3d0a2c', '#e5357a', '#ffe58a'], cases: [['swsh/cel25/5', .5, .3, 1.3]] },
+  'mix-ecart': { titre: ['Le grand', 'écart'], teintes: ['#231046', '#7a5cff', '#ffe9b0'], cases: [['swsh/swsh4/170', .48, .37, 1.1]] },
+  'mix-retro': { titre: ['La caisse', 'de 1999'], teintes: ['#0b2355', '#2a6fe0', '#ffe07a'], cases: [['base/base1/4', .5, .325, 1.3]] },
+  'mix-etoiles': { titre: ['La caisse', 'aux étoiles'], teintes: ['#0a0f2e', '#33408f', '#ffe58a'], cases: [['ex/ex8/107', .5, .34, 1.2]] },
 };
 
 // --- Les outils ----------------------------------------------------------------------
@@ -284,3 +315,29 @@ export function pochette({ id, line }, hauteur, plat = false) {
   return faites.get(cle);
 }
 export const connues = Object.keys(POCHETTES);
+export const caisses = Object.keys(CAISSES);
+
+/** Le devant de la boîte d'un coffret mélangé : `largeur` en pixels. */
+export function devanture(id, largeur) {
+  const cle = `${id} ${largeur}`;
+  if (!faites.has(cle)) faites.set(cle, (async () => {
+    const { teintes, titre, cases } = CAISSES[id];
+    const [images] = await Promise.all([Promise.all(cases.map(([carte]) => charger(carte, 'high'))), lirePolice()]);
+    if (images.includes(null)) faites.delete(cle);
+    const h = 290;
+    const toile = Object.assign(document.createElement('canvas'), { width: largeur, height: Math.round(largeur * h / L) });
+    const c = toile.getContext('2d');
+    c.scale(largeur / L, largeur / L);
+    const [nuit, vive, claire] = teintes;
+    remplir(c, 0, h, degrade(c, [0, 0, L, h], [[0, vive], [.5, claire], [1, vive]]));
+    illustrer(c, images[0], [[0, 0], [L, 0], [L, h], [0, h]], cases[0], L / 2, h / 2);
+    remplir(c, 0, h, degrade(c, [0, 0, 0, h], [[0, `${nuit}22`], [.35, `${nuit}88`], [1, nuit]]));
+    c.font = `100px ${TITRE}`;
+    const lignes = titre.map((t) => ({ t, taille: Math.min(112, 43_000 / c.measureText(t).width) }));
+    titrer(c, lignes, teintes, h - 30);
+    c.translate(-8, -84);
+    signer(c);
+    return URL.createObjectURL(await new Promise((ok) => { toile.toBlob(ok, 'image/webp', .92); }));
+  })());
+  return faites.get(cle);
+}
