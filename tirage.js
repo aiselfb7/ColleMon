@@ -120,9 +120,11 @@ function ev(cartes, id) {
     place(1, ORDINAIRE, [[hr, rare('Hyper rare', 'Méga Hyper Rare', 'Rare Noir Blanc'), 3], [sar, rare('Illustration spéciale rare'), 3], [ar, rare('Illustration rare'), 2]], true),
     place(1, rare('Rare', 'Rare Holo'), [[29, rare('Mega Attack Rare'), 3], [ur, rare('Ultra Rare'), 2], [dr, rare('Double rare'), 1]])];
 }
+/** Une belle carte du booster 30e anniversaire : une sur combien. Les coffrets bugués ont les leurs (creations.js). */
+export const TRENTE = { rgb: 3200, futur: 117, sar: 20, reimpression: 10, ar: 5 };
 /** 30e anniversaire : cinq cartes brillantes, dont toujours un Pikachu. */
-const trente = () => [place(2, COMMUNE), place(1, RARE, [[4, rare('Double rare'), 1]]), place(1, rare('Pikachu Rare')),
-  place(1, COMMUNE, [[3200, rare('RGB Rare'), 3], [117, rare('Futuristic Rare'), 3], [20, rare('Illustration spéciale rare'), 3], [10, de('30th-c'), 2], [5, rare('Illustration rare'), 2]])];
+const trente = (_, id, t = TRENTE) => [place(2, COMMUNE), place(1, RARE, [[4, rare('Double rare'), 1]]), place(1, rare('Pikachu Rare')),
+  place(1, COMMUNE, [[t.rgb, rare('RGB Rare'), 3], [t.futur, rare('Futuristic Rare'), 3], [t.sar, rare('Illustration spéciale rare'), 3], [t.reimpression, de('30th-c'), 2], [t.ar, rare('Illustration rare'), 2]])];
 
 // Petites séries à part.
 const PARTICULIERES = {
@@ -162,15 +164,16 @@ export const dieuDe = (id) => DIEUX.get(id)?.[0].nom ?? null;
 
 /**
  * Les places d'un booster de cette série, avec les cartes possibles pour chacune, ou null si on ne sait pas le remplir.
+ * `taux` : les chances d'un booster bugué, à la place des siennes ; seul celui des 30 ans sait en tenir compte (voir TRENTE).
  * `dieux` : ses God packs, [{ nom, quoi, compte, chance, sur, places }] ; `chance` d'en avoir un de ce nom, et un `sur` combien a justement ces places.
  */
-export function booster(id, cartes) {
+export function booster(id, cartes, taux) {
   const recette = PARTICULIERES[id] ?? EPOQUES.find(([re]) => re.test(id))?.[1];
   if (!recette) return null;
   const jouables = cartes.filter((c) => !/^(sve|mee)$/.test(c.setId)); // l'énergie de base n'est pas comptée
   const remplir = (places) => places.map((p) => ({ n: p.n, reverse: p.reverse, sinon: jouables.filter(p.sinon), chances: p.chances.map(([sur, test, eclat]) => ({ sur, eclat, cartes: jouables.filter(test) })).filter((x) => x.cartes.length) }));
   const complet = (places) => places.every((p) => p.sinon.length);
-  const places = remplir(recette(jouables, id));
+  const places = remplir(recette(jouables, id, taux));
   for (const p of places) if (!p.sinon.length) p.sinon = jouables.filter(HOLO); // La Voie du Maître et Pokémon GO n'ont que des rares holo
   if (!complet(places)) return null;
   const dieux = (DIEUX.get(id) ?? []).flatMap(({ tirages, sur, ...d }) => tirages.map((t) => ({ ...d, chance: 1 / sur, sur: sur * tirages.length, places: remplir(t) })));
@@ -220,24 +223,28 @@ export function tirer(places, hasard = Math.random) {
  * Chance que `combien` boosters inventés rapportent au moins leur prix, une fois leurs cartes vendues telles quelles.
  * Toutes les possibilités s'additionnent sur une échelle : la case i dit la probabilité d'avoir sorti i crans d'argent. Au-delà du prix, on ne compte plus.
  */
-export function rentable(places, prix, combien = 1, crans = 700) {
-  const cran = prix * combien / crans;
+export const rentable = (places, prix, combien = 1, crans) => rentables([[places, combien]], prix * combien, crans);
+
+/** La même chose pour un lot de boosters différents, [[places, combien], …], face à son prix en tout. Les cartes ordinaires y comptent aussi ; un God pack, non. */
+export function rentables(lot, prix, crans = 700) {
+  const cran = prix / crans;
   const ensemble = (a, b) => {
     const r = new Float64Array(crans);
     for (let i = 0; i < crans; i++) if (a[i]) for (let j = 0; i + j < crans; j++) r[i + j] += a[i] * b[j];
     return r;
   };
   const fois = (un, n) => (n === 1 ? un : n % 2 ? ensemble(un, fois(un, n - 1)) : fois(ensemble(un, un), n / 2));
-  const booster = places.map((p) => {
+  const booster = (places) => places.map((p) => {
     const carte = new Float64Array(crans);
-    for (const x of p.chances) x.cartes.forEach((c, i) => {
-      const ou = c.price.amount / cran; // entre deux crans, elle se partage : la moyenne reste juste
+    const reste = 1 - p.chances.reduce((n, x) => n + 1 / x.sur, 0);
+    for (const x of reste > 1e-9 ? [...p.chances, { sur: 1 / reste, cartes: p.sinon }] : p.chances) x.cartes.forEach((c, i) => {
+      const ou = (c.price?.amount ?? 0) / cran; // entre deux crans, elle se partage : la moyenne reste juste
       const bas = Math.floor(ou);
-      const part = x.parts[i] / x.sur;
+      const part = (x.parts?.[i] ?? 1 / x.cartes.length) / x.sur;
       if (bas < crans) carte[bas] += part * (1 - ou + bas);
       if (bas + 1 < crans) carte[bas + 1] += part * (ou - bas);
     });
     return fois(carte, p.n);
   }).reduce(ensemble);
-  return Math.max(0, 1 - fois(booster, combien).reduce((n, x) => n + x, 0));
+  return Math.max(0, 1 - lot.map(([places, combien]) => fois(booster(places), combien)).reduce(ensemble).reduce((n, x) => n + x, 0));
 }

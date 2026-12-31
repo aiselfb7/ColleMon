@@ -71,6 +71,19 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
   .simu .s-creations .s-objet { height: 19rem; }
   .simu .s-creations .s-objet > :is(img, .s-place) { height: 18rem; }
 }
+/* Les coffrets bugués : un bord rouge, un bord bleu, et deux tranches qui sautent de temps en temps. */
+.simu .s-creations .s-planche:has(.s-bug) { grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }
+.simu .s-creations .s-objet:has(.s-bug) { height: 13.5rem; }
+.simu .s-bug { position: relative; display: block; width: 100%; height: 100%; }
+.simu .s-objet > .s-bug { height: 12.4rem; }
+.simu .s-bug .visuel.article { width: 100%; height: 100%; aspect-ratio: auto; overflow: visible; }
+.simu .s-objet .s-bug .visuel.article { align-items: end; }
+.simu .s-objet .s-bug .detouree { width: min(100%, calc(12.4rem * var(--ratio))); }
+.simu .s-bug > .visuel.article, .simu .s-boite .s-bug > .visuel.article { filter: drop-shadow(-.22rem 0 #ff2b56d9) drop-shadow(.22rem 0 #18e0ffd9) drop-shadow(0 .6rem .7rem #0005); }
+.simu .s-saut { position: absolute; inset: 0; pointer-events: none; clip-path: inset(24% -10% 63% -10%); transform: translateX(.55rem); }
+.simu .s-saut + .s-saut { clip-path: inset(61% -10% 31% -10%); transform: translateX(-.7rem); }
+.simu .s-saut > .visuel.article { filter: hue-rotate(55deg) saturate(1.7) !important; }
+.simu .s-saut + .s-saut > .visuel.article { filter: hue-rotate(-70deg) saturate(1.7) !important; }
 .simu .s-place { height: 10rem; aspect-ratio: .546; }
 .simu .s-etiquette { display: grid; align-content: start; justify-items: center; gap: .1rem; padding: 1.1rem .7rem 0; }
 .simu .s-nom { font-weight: 600; line-height: 1.3; text-wrap: balance; }
@@ -228,6 +241,14 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 .simu .s-divin::before { bottom: calc(100% - 1.5rem); width: 100vw; height: 9rem; background: linear-gradient(var(--fond) 60%, transparent); opacity: .85; }
 .simu .s-divin::after { top: calc(100% - 3.5rem); width: min(38rem, 130vw); height: 14rem; background: radial-gradient(closest-side, var(--fond) 50%, transparent); opacity: .88; }
 .simu .s-cartes > .s-dieu { --range: .22; position: absolute; z-index: 2; left: 50%; top: 50%; translate: -50% -50%; transform: translateY(calc(var(--h) * -.5 - .5rem)) scale(var(--range)); font-size: min(150vw / (var(--n) + 2), 7.5rem); box-shadow: 0 .08em .3em #0008; pointer-events: none; }
+/* L'arrêt : les boosters défilent, et celui qu'il faut ouvrir à la main reste au milieu. --i : sa place dans la file. */
+.simu .s-arrive { position: relative; }
+.simu .s-defile { position: absolute; inset: 0; pointer-events: none; }
+.simu .s-defile > span { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: calc(var(--h) * .546); height: var(--h); margin: calc(var(--h) * -.5) 0 0 calc(var(--h) * -.273); translate: calc(var(--i) * 114%); }
+.simu .s-defile img { width: auto; height: calc(var(--h) * .9); max-width: 100%; object-fit: contain; }
+.simu .s-defile .detouree { width: 90%; height: auto; aspect-ratio: var(--ratio); }
+.simu .s-onde { position: absolute; z-index: -1; left: 50%; top: 50%; width: calc(var(--h) * 1.15); aspect-ratio: 1; margin: calc(var(--h) * -.575) 0 0 calc(var(--h) * -.575); border: .3rem solid var(--e); border-radius: 50%; opacity: 0; pointer-events: none; }
+.simu .s-arret + .s-sous-carte { margin-top: .4rem; }
 .simu .s-sous-carte { display: grid; justify-items: center; align-content: start; gap: .2rem; min-height: 4.2rem; text-align: center; }
 .simu .s-sous-carte strong { font: 700 1.5rem/1.3 var(--titre); }
 .simu .s-details { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .2rem .7rem; }
