@@ -4,6 +4,7 @@ SQLite et sqlite-wasm : domaine public et licence Apache 2.0, https://sqlite.org
 jsQR : licence Apache 2.0, https://github.com/cozmo/jsQR
 fflate : licence MIT, © Arjun Barrett, https://github.com/101arrowz/fflate
 buffer : licence MIT, © Feross Aboukhadijeh, https://github.com/feross/buffer
+Firebase Auth, pour les comptes du classement : licence Apache 2.0, © Google, https://github.com/firebase/firebase-js-sdk
 QR Code Generator : licence MIT, © Kazuhiko Arase, https://github.com/kazuhikoarase/qrcode-generator
 Lilita One, la police des boosters inventés : licence SIL OFL 1.1, © 2011 Juan Montoreano, https://fontsource.org/fonts/lilita-one
 

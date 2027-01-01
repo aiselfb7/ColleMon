@@ -8,6 +8,8 @@ import { creerPaliers, nomPalier } from './paliers.js';
 import { devanture, pochette } from './pochettes.js';
 import { eclatDe, examenDe, lireNote, nomNote } from './notes.js';
 import { creerRetours } from './retours.js';
+import { creerJoueurs } from './joueurs.js';
+import { CONFIG } from './joueurs-config.js';
 
 const CLE = 'simulateur';
 const VIDE = { boosters: 0, items: 0, chiffres: 0, depense: 0, valeur: 0, valeurChiffree: 0, dieux: {}, belles: [] };
@@ -193,7 +195,7 @@ const nomRarete = (cle) => (cle === 'Sans Rareté' ? 'Réimpression' : rarete(cl
 const nomsRaretes = (raretes) => raretes.slice(0, 2).map(nomRarete).join(' ou ');
 const sansAccent = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, image, numero, agrandir, imageOu, imageArticle, detourer, adresse, sortie, annoncer, visuel }) {
+export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, image, numero, agrandir, imageOu, imageArticle, detourer, adresse, sortie, annoncer, visuel, profil }) {
   const animer = (el, etapes, reglages) => (calme() ? Promise.resolve() : el.animate(etapes, { fill: 'both', easing: 'cubic-bezier(.2,.7,.2,1)', ...reglages }).finished.catch(() => {}));
   const paquet = creerPaquet({ h, photo, logo, animer, calme });
   const symbole = (cle) => { const r = rarete(cle); return h('span', { class: 'symbole-carte', title: r.nom }, r.symbole()); };
@@ -228,6 +230,7 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
     const avant = compte?.ready;
     if (c && !(c.now < compte?.now)) compte = c; // une réponse arrivée après une plus récente ne compte plus
     montrerBourse();
+    joueurs?.bouger();
     pastille.textContent = compte.ready > 99 ? '99+' : compte.ready;
     pastille.hidden = !compte.ready;
     pastille.setAttribute('aria-label', `${compte.ready} à récupérer`);
@@ -301,7 +304,7 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
     affiche = null;
     montrerBourse();
     const onglet = (page, nom, href) => h('a', { href, 'aria-current': ici === page ? 'page' : null }, nom);
-    const nav = h('nav', { class: 's-nav', 'aria-label': 'Simulateur' }, onglet('classiques', 'Classiques', '#/simulateur'), onglet('creations', 'Créations', lien('creations')), onglet('promos', 'Promos', lien('promos')), onglet('reserve', ['Réserve', pastilleReserve], lien('reserve')), onglet('cartes', ['Cartes', pastillePsa], lien('cartes')), onglet('paliers', ['Paliers', pastille], lien('paliers')), onglet('tirages', 'Tirages', lien('tirages')));
+    const nav = h('nav', { class: 's-nav', 'aria-label': 'Simulateur' }, onglet('classiques', 'Classiques', '#/simulateur'), onglet('creations', 'Créations', lien('creations')), onglet('promos', 'Promos', lien('promos')), onglet('reserve', ['Réserve', pastilleReserve], lien('reserve')), onglet('cartes', ['Cartes', pastillePsa], lien('cartes')), onglet('paliers', ['Paliers', pastille], lien('paliers')), onglet('tirages', 'Tirages', lien('tirages')), CONFIG && onglet('classement', 'Classement', lien('classement')));
     centrer(nav, '[aria-current]');
     return [h('div', { class: 'simu' },
       lumiere && h('div', { class: 's-ambiance', 'aria-hidden': 'true' }, imageOu([...lumiere], { loading: 'eager' }, (i) => i.remove())),
@@ -523,6 +526,7 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
   const copieDe = (c) => c.copy ?? Math.max(0, (c.qty ?? 1) - 1); // de plusieurs exemplaires avec la même note, le dernier arrivé
 
   const retours = creerRetours({ h, api, image, pluriel, pourcent, lien, noter, vendre, annoncer, animer, calme, enBoitier, possedee, franchis: paliers.franchis });
+  const joueurs = CONFIG && creerJoueurs({ h, api, choix, image, agrandir, possedee, annoncer, lien, pluriel, profil, deuxFois });
   /** Les cartes notées revenues, à découvrir. */
   async function pageRetours() {
     const { ready, account } = await api('GET', '/api/simulateur/gradation');
@@ -1189,6 +1193,6 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
   return async () => {
     await ouvrirCompte();
     const [, , page = '', arg = ''] = location.hash.split('/').map(decodeURIComponent);
-    return page === 'booster' && arg ? pageBooster(arg) : page === 'coffret' && arg ? pageCoffret(arg) : page === 'cadeau' && arg ? pageCadeau(arg) : page === 'reserve' ? (arg ? pageOuvrirReserve(arg) : pageReserve()) : page === 'coffrets' ? pageCoffrets() : page === 'creations' ? pageCreations() : page === 'promos' ? pagePromos() : page === 'creation' && arg ? pageCreation(arg) : page === 'cartes' ? pageCartes() : page === 'retours' ? pageRetours() : page === 'tirages' ? pageTirages() : page === 'paliers' ? pagePaliers() : pageBoosters();
+    return page === 'booster' && arg ? pageBooster(arg) : page === 'coffret' && arg ? pageCoffret(arg) : page === 'cadeau' && arg ? pageCadeau(arg) : page === 'reserve' ? (arg ? pageOuvrirReserve(arg) : pageReserve()) : page === 'coffrets' ? pageCoffrets() : page === 'creations' ? pageCreations() : page === 'promos' ? pagePromos() : page === 'creation' && arg ? pageCreation(arg) : page === 'cartes' ? pageCartes() : page === 'retours' ? pageRetours() : page === 'tirages' ? pageTirages() : page === 'paliers' ? pagePaliers() : joueurs && page === 'classement' ? lieu('classement', await joueurs.page()) : joueurs && page === 'joueur' && arg ? lieu('classement', await joueurs.pageJoueur(arg)) : pageBoosters();
   };
 }
