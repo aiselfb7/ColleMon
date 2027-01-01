@@ -43,16 +43,16 @@ export function creerRetours({ h, api, image, pluriel, pourcent, lien, noter, ve
   /** À qui l'envoyer, puis les chances de chaque note, en colonnes, et ce que la carte vaudrait. `d` : la fiche de la carte ; `valeur` : ce qu'elle vaut aujourd'hui ; `envoyer(société)`. */
   function volet(d, valeur, envoyer) {
     const detail = h('div', {});
-    const boutons = d.houses.map((x) => h('button', { type: 'button', onclick: () => { choisie = x.house; try { localStorage.setItem('simulateur-gradeur', choisie); } catch { /* navigation privée */ } montrer(); } }, h('b', {}, x.house), h('span', { class: 'nombre' }, dollars(x.fee))));
+    const boutons = d.houses.map((x) => h('button', { type: 'button', onclick: () => { choisie = x.house; try { localStorage.setItem('simulateur-gradeur', choisie); } catch { /* navigation privée */ } montrer(); } }, h('b', {}, x.house), h('span', { class: 'nombre' }, dollars(x.fee), x.off && [' ', h('b', { class: 's-remise' }, `−${x.off}\u00a0%`)])));
     function montrer() {
-      const { house, fee, odds } = d.houses.find((x) => x.house === choisie) ?? d.houses[0];
+      const { house, fee, odds, was, until } = d.houses.find((x) => x.house === choisie) ?? d.houses[0];
       boutons.forEach((b, i) => b.setAttribute('aria-pressed', String(d.houses[i].house === house)));
       const haut = Math.max(...odds.map((o) => o.p));
       detail.replaceChildren(h('ul', { class: 's-notes', 'data-house': house, style: `--n:${odds.length}` }, odds.map((o) => { const { note, label } = lireNote(o.grade); return h('li', { 'data-eclat': eclatDe(o.grade), 'aria-label': `${nomNote(o.grade)} : ${pourcent(o.p)}, ${dollars(o.value)}` },
         h('span', { class: 's-part nombre' }, pourcent(o.p)), h('span', { class: 's-colonne' }, h('i', { style: `height:${Math.max(3, o.p / haut * 100)}%` })),
         h('b', { class: 's-plaque nombre', 'data-label': label }, note.replace('.', ',')), h('span', { class: `nombre ${o.value >= valeur ? 's-plus' : 's-moins'}` }, prixCourt(o.value))); })),
       LEGENDES[house] ? h('p', { class: 's-legende' }, LEGENDES[house]) : '',
-      h('div', { class: 's-envoi' }, bouton(`Envoyer chez ${house}, ${dollars(fee)}`, false, () => envoyer(house)), h('span', { class: 's-serie' }, 'Retour dans 15 minutes')));
+      h('div', { class: 's-envoi' }, bouton(`Envoyer chez ${house}, ${dollars(fee)}`, false, () => (until < Date.now() ? annoncer('Cette promo vient de finir. Rouvre la carte pour voir le tarif d’aujourd’hui.') : envoyer(house))), h('span', { class: 's-serie' }, was ? `Au lieu de ${dollars(was)}. Retour dans 15 minutes` : 'Retour dans 15 minutes')));
     }
     montrer();
     return h('section', { class: 's-gradation' }, h('h3', {}, 'La faire noter'), h('div', { class: 's-societes', role: 'group', 'aria-label': 'Société de gradation' }, boutons), detail);
