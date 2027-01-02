@@ -8,6 +8,7 @@ import { JEUX, POKEMON, STARTERS, TYPES } from './pokemon.js';
 import { rarete } from './raretes.js';
 import { cadreCentre, RATIOS, redresser, trouverCoins } from './photo.js';
 import { creerSimulateur } from './simulateur.js';
+import { passer } from './boutique.js';
 
 const $ = (s) => document.querySelector(s);
 const page = $('#page');
@@ -3056,6 +3057,7 @@ function situer(nom) {
 }
 
 let tour = 0;
+let montree = ''; // l'adresse de la page affichée
 async function afficher(garder = false) {
   const moi = ++tour;
   const [, nom = 'series', arg = ''] = location.hash.split('/');
@@ -3069,14 +3071,20 @@ async function afficher(garder = false) {
     contenu = [h('div', { class: 'vide' }, h('h1', {}, 'Page indisponible'), h('p', {}, e.message))];
   }
   if (moi !== tour) return;
+  const ici = location.hash;
+  const poser = () => poserPage(contenu, autre, nom, pages[nom] ? nom : 'series', garder ? haut : 0);
+  if (!garder && ici !== montree && ici.startsWith('#/simulateur') && montree.startsWith('#/simulateur')) await passer(poser, montree, ici); else poser();
+  montree = ici;
+}
+function poserPage(contenu, autre, nom, connue, haut) {
   // Le simulateur est un endroit à part : le haut de page de ColleMon laisse place au sien (simulateur.css).
   document.documentElement.dataset.lieu = contenu[0]?.matches?.('.simu') ? 'simulateur' : '';
   if (nom !== 'simulateur') dehors = location.hash || '#/series';
   jumelle = autre;
-  page.replaceChildren(...[situer(pages[nom] ? nom : 'series'), ...contenu.flat(3)].filter(Boolean));
+  page.replaceChildren(...[situer(connue), ...contenu.flat(3)].filter(Boolean));
   const volet = page.querySelector('.volets [aria-current]'); // sur un petit écran, la rangée défile
   if (volet) volet.parentElement.scrollLeft = volet.offsetLeft + volet.offsetWidth / 2 - volet.parentElement.clientWidth / 2;
-  scrollTo(0, garder ? haut : 0);
+  scrollTo(0, haut);
 }
 
 let aRelire = false;
