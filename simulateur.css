@@ -323,7 +323,7 @@ html[data-lieu=simulateur]::view-transition-group(simu-trait) { animation-durati
 .simu .s-note { margin-top: 1.4rem; color: var(--discret); font-size: .8125rem; }
 .simu .s-carte { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; cursor: zoom-in; transition: transform .18s; }
 .simu .s-carte:hover { z-index: 1; transform: perspective(44rem) translateY(-5px) scale(1.03) rotateX(calc(var(--py, 0) * -9deg)) rotateY(calc(var(--px, 0) * 13deg)); }
-.simu .s-carte::before { content: ''; position: absolute; z-index: 2; inset: 0; border-radius: 4.6% / 3.4%; background: radial-gradient(circle at calc(50% + var(--px, 0) * 50%) calc(50% + var(--py, 0) * 50%), #ffffff8c, #ffffff1f 38%, transparent 62%); mix-blend-mode: soft-light; opacity: 0; transition: opacity .25s; pointer-events: none; }
+.simu .s-carte::before { content: ''; position: absolute; z-index: 2; inset: 0; border-radius: 4.6% / 3.4%; background: linear-gradient(142deg, #ffffff99, #ffffff40 42%, #ffffff00 62%, #00000040) calc(50% + var(--px, 0) * 50%) calc(50% + var(--py, 0) * 50%) / 230% 230%; mix-blend-mode: soft-light; opacity: 0; transition: opacity .25s; pointer-events: none; }
 .simu .s-carte:hover::before { opacity: 1; }
 .simu .s-carte:disabled { cursor: default; opacity: 1; }
 .simu .s-carte .visuel { border-radius: 4.6% / 3.4%; box-shadow: 0 6px 14px #0005; }
@@ -961,7 +961,7 @@ html[data-lieu=simulateur]::view-transition-group(simu-trait) { animation-durati
 .simu .s-volume .visuel { width: 100%; height: 100%; aspect-ratio: auto; border-radius: inherit; }
 .simu .s-volume .visuel img { pointer-events: none; -webkit-user-drag: none; }
 .simu .s-volume .s-dos { box-shadow: none; } .simu .s-volume > .s-verso:has(> .s-dos) { background: #1b2552; border-radius: 4.6% / 3.4%; }
-.simu .s-volume > :is(.s-recto, .s-verso)::after { content: ''; position: absolute; z-index: 3; inset: 0; background: linear-gradient(108deg, transparent 38%, #ffffff3d 49%, #ffffff1f 54%, transparent 62%) var(--lx, 50%) 0 / 320% 100%; pointer-events: none; }
+.simu .s-volume > :is(.s-recto, .s-verso)::after { content: ''; position: absolute; z-index: 3; inset: 0; background: linear-gradient(142deg, #ffffff38, #ffffff1c 26%, #ffffff0a 48%, #00000008 62%, #00000030) var(--lx, 50%) var(--ly, 50%) / 230% 230%; pointer-events: none; }
 .simu .s-volume > .s-recto:has(.s-matiere)::after { opacity: .35; }
 .simu .s-calque { z-index: 2; pointer-events: none; }
 .simu .s-volume .s-au-jour { opacity: calc(.22 + .78 * var(--jour, 0)); }

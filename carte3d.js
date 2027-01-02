@@ -61,7 +61,7 @@ export function creerTenue({ h, image, adresse, enBoitier, calme, reliefs = () =
       ombre.style.transform = `scaleX(${(.35 + .65 * Math.abs(Math.cos(a))).toFixed(3)})`;
       const cote = ((ry % 180) + 270) % 180 - 90; // de -90 à 90, pour la face qu'on voit
       el.style.setProperty('--jour', borner((Math.abs(cote) + Math.abs(rx)) / 15, 0, 1).toFixed(2)); // une rayure ne se voit qu'en penchant la carte
-      el.style.setProperty('--lx', `${(50 - cote * 2.2).toFixed(1)}%`);
+      for (const [k, v] of [['--lx', 50 + cote * 2], ['--ly', 50 - rx * 2.4]]) el.style.setProperty(k, `${borner(v, 0, 100).toFixed(1)}%`); // le jour vient d'en haut à gauche
       const deDos = Math.cos(a) < 0; // Safari montre parfois les deux faces à la fois : on n'en garde qu'une
       devant.style.visibility = deDos ? 'hidden' : ''; derriere.style.visibility = deDos ? '' : 'hidden';
       if (!deDos) matiere?.pencher(Math.sin(a) * 1.15, Math.sin(rx * Math.PI / 180) * 1.3);
