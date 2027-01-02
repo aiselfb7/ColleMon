@@ -179,6 +179,9 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 .simu .s-action { display: grid; gap: .9rem; }
 .simu .s-quantites { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 .simu .s-quantites button { padding: .55rem 0; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.simu .s-facon { display: grid; }
+.simu .s-facon[hidden] { display: none; }
+.simu .s-facon .choix { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 .simu .s-lancer { display: flex; align-items: center; gap: 1.2rem; }
 .simu .s-ouvrir { flex: 1; padding: .85rem 1.4rem; border-radius: 12px; font-size: 1.1rem; font-weight: 700; }
 .simu .s-cout { font-weight: 700; font-size: 1.15rem; white-space: nowrap; }
@@ -317,6 +320,14 @@ html[data-lieu=simulateur] main { padding-top: 0; max-width: none; overflow-x: c
 .simu .s-fois { position: absolute; right: .4rem; top: .4rem; min-width: 1.9rem; padding: .1rem .5rem; border-radius: 1rem; background: var(--entete); font-weight: 700; box-shadow: var(--ombre); }
 .simu .s-reste summary { width: fit-content; margin-bottom: 1.2rem; font-weight: 600; cursor: pointer; }
 .simu .s-phrase { font-size: 1.25rem; line-height: 1.5; }
+
+/* Cocher plusieurs cartes : une barre reste en bas avec ce qu'elles rapportent. */
+.simu .s-choisies { position: sticky; bottom: calc(var(--bas-ecran, 0px) + 1rem); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.4rem; width: min(44rem, 100%); margin: auto; padding: .8rem 1rem .8rem 1.3rem; border: 1px solid var(--trait-fort); border-radius: 14px; background: var(--panneau); box-shadow: 0 .6rem 2rem #0009; }
+.simu .s-choisies[hidden] { display: none; }
+.simu .s-choisies p { flex: 1; min-width: 7rem; }
+.simu .s-choisies .bouton { padding: .65rem 1.2rem; }
+.simu .s-cochee .s-carte { outline: 4px solid var(--accent); outline-offset: 3px; border-radius: .6rem; }
+.simu .s-cochee .s-carte::after { content: '✓'; position: absolute; z-index: 3; left: 50%; top: 50%; width: 3rem; height: 3rem; margin: -1.5rem; border-radius: 50%; background: var(--accent); color: var(--sur-accent); font: 800 1.8rem/3rem var(--titre); text-align: center; }
 
 /* Vendre et faire noter */
 .simu .s-ventes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .9rem 2rem; width: 100%; }

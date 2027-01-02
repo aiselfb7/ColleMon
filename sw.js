@@ -1,5 +1,5 @@
 // Garde ColleMon sur le téléphone pour qu'il s'ouvre sans Internet, et passe les demandes de la page au programme qui tourne à côté.
-const VERSION = 'collemon-cce4921132c6';
+const VERSION = 'collemon-1ec3132b0032';
 const FICHIERS = ["./","accueil.js","app.js","avatars.js","boitiers.js","coeur.js","connexion.js","envoi.js","examen.js","icone.svg","icones/180.png","icones/192.png","icones/512.png","icones/icone.svg","index.html","joueurs-config.js","joueurs.js","jour.js","licences.txt","logos.js","manifest.webmanifest","monnaie.js","notes.js","paliers.js","paquet.js","partage.js","photo.js","pochettes.js","pokemon.js","qr.js","raretes.js","retours.js","simulateur.css","simulateur.js","sqlite3.wasm","style.css","svg.js","telephone.css","theme.js","tirage.js","titres.woff2","vitrine.js"];
 const IMAGES = 'collemon-images';
 const MAX_IMAGES = 1500;
@@ -44,6 +44,5 @@ addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (url.origin === location.origin && url.pathname.startsWith('/api/')) e.respondWith(demander(e));
   else if (e.request.method === 'GET' && SITES.test(url.href)) e.respondWith(image(e));
-  else if (e.request.method === 'GET' && url.origin === location.origin && url.pathname.includes('/serie/')) e.respondWith(image(e));
   else if (e.request.method === 'GET' && url.origin === location.origin) e.respondWith(caches.open(VERSION).then((c) => c.match(e.request, { ignoreSearch: true })).then((r) => r || fetch(e.request)));
 });
