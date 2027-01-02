@@ -38,7 +38,7 @@ export function hasardDe(graine) {
 export const CRITERES = ['centrage', 'coins', 'bords', 'surface'];
 /**
  * La note finale d'après les quatre sous-notes [centrage, coins, bords, surface]. Ce n'est pas une moyenne : elle part de la plus basse, et monte d'un cran si un seul critère est à ce niveau.
- * Règles de PCA, CCC et Collect Aura relevées en décembre 2026 (kolektcg.com et graalia.app). PSA ne publie pas de sous-notes : les siennes restent cachées, et son 10 ne pardonne qu'un centrage un peu court, jamais un coin ou un bord blanchi.
+ * Règles de PCA, CCC et Collect Aura relevées en décembre 2026 (kolektcg.com et graalia.app). PSA ne publie pas de sous-notes : les siennes restent cachées, et son 10 pardonne un seul petit défaut, jamais deux.
  */
 export function noteFinale(societe, sous) {
   const echelle = ECHELLES[societe];
@@ -46,7 +46,7 @@ export function noteFinale(societe, sous) {
   const dix = sous.filter((n) => n === 10).length;
   const bas = Math.min(...sous);
   if (dix === 4) return prefixe + (SOMMETS[societe] ?? '10');
-  if (societe === 'PSA' ? dix === 3 && sous[0] === 9 : (dix === 3 && (bas === 9.5 || (sous[0] === 9 && societe !== 'Collect Aura'))) || (dix === 2 && societe !== 'PCA' && sous.filter((n) => n === 9.5).length === 2)) return `${prefixe}10${societe === 'CCC' && dix === 3 && bas === 9.5 ? ' Gold' : ''}`;
+  if (societe === 'PSA' ? dix === 3 && bas === 9 : (dix === 3 && (bas === 9.5 || (sous[0] === 9 && societe !== 'Collect Aura'))) || (dix === 2 && societe !== 'PCA' && sous.filter((n) => n === 9.5).length === 2)) return `${prefixe}10${societe === 'CCC' && dix === 3 && bas === 9.5 ? ' Gold' : ''}`;
   const seul = sous.filter((n) => n === bas).length === 1;
   return prefixe + (seul ? Math.min(societe === 'PSA' ? 9 : 9.5, echelle[echelle.indexOf(bas) + 1]) : bas);
 }
@@ -125,7 +125,8 @@ export function examenDe({ id, kind = '', grade, copie = 0, graine, fin }) {
  * Ses points faibles, l'endroit de chaque défaut et le côté du décentrage ne dépendent que de la graine. `fin` : de 0, la plus belle des cartes qui auraient cette note chez PSA, à 1, la plus marquée.
  */
 function etatDe(graine, grade, fin = .5) {
-  const ampleur = lireNote(grade).valeur >= 9 ? .72 + .5 * fin : .95 + .3 * fin;
+  const { valeur } = lireNote(grade);
+  const ampleur = valeur === 10 ? .62 + .4 * fin : valeur >= 9 ? .8 + .42 * fin : .95 + .3 * fin; // le défaut d'un 10 se voit à peine
   const de = (quoi) => hasardDe(`${graine}|${quoi}`);
   const tirees = sousNotes(grade, de('sous'));
   const fragiles = CRITERES.map((c, i) => [de(c)(), i]).sort(([a], [b]) => a - b).map(([, i]) => i); // du plus abîmé au plus sain
