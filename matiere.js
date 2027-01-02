@@ -264,7 +264,7 @@ void main() {
   vec2 d = genre == 0 ? texture(champ, uv).rg : vec2(bruit(uv * vec2(3., 4.)), 0.);
   sortie = vec4(clamp(g * .9, -1., 1.) * .5 + .5, genre == 0 ? .5 + .5 * sin(atan(d.y - .5, d.x - .5)) : d.x, hauteur(uv));
 }`;
-/** La lumière. `penche` : comment on tient la carte ; `genre` : 0 alternative, 1 full art, 2 or, 3 film lisse, 4 film à motif, 5 reverse. Une réimpression est une alternative dont `dedans` vaut 3, avec sa bordure dorée, ou 4. Un film : 0 partout, 1 dans l'illustration, 2 autour d'elle et sur le Pokémon, 5 dans l'illustration et sur la bordure. `points` : des points qui s'allument l'un après l'autre. `irise` : la part d'arc-en-ciel du film ; `contraste` : celui de son motif. */
+/** La lumière. `penche` : comment on tient la carte ; `genre` : 0 alternative, 1 full art, 2 or, 3 film lisse, 4 film à motif, 5 reverse. Une réimpression est une alternative dont `dedans` vaut 3, avec sa bordure dorée, ou 4. Un film : 0 partout, 1 dans l'illustration, 2 autour d'elle et sur le Pokémon, 5 dans l'illustration et sur la bordure. `points` : 1, des points qui s'allument l'un après l'autre ; 2, une alternative de Méga-Évolution. `irise` : la part d'arc-en-ciel du film ; `contraste` : celui de son motif. */
 const LUMIERE = `${ENTETE} uniform sampler2D carte, relief; uniform vec2 penche, decale; uniform vec4 fenetre, corps; uniform vec2 rayon; uniform int genre, dedans, points; uniform float force, irise, contraste; uniform int voile;
 vec3 arc(float t) { return .5 + .5 * cos(6.2832 * (t + vec3(0., .33, .67))); }
 float bande(float x, float l) { return exp(-x * x / (l * l)); }
@@ -273,6 +273,13 @@ float cadre(vec2 p, vec4 f, vec2 coin) {
   vec2 e = vec2(1., 1.376), milieu = (f.xy + f.zw) * .5 * e, demi = (f.zw - f.xy) * .5 * e, v = p * e - milieu;
   float r = v.x < 0. ? coin.x : coin.y; vec2 d = abs(v) - demi + r;
   return 1. - smoothstep(-.0035, .0035, min(max(d.x, d.y), 0.) + length(max(d, 0.)) - r);
+}
+/** Des grains de film, chacun tourné à sa façon : il s'allume d'un coup quand il renvoie la lampe (vers), puis s'éteint. maille : leur écart. Rend l'éclat, la forme du grain et une teinte à lui. */
+vec3 grains(float maille, vec2 vers, float serre) {
+  vec2 m = uv * T / maille, k = floor(m);
+  vec2 tourne = vec2(alea(k + 3.7), alea(k + 19.3)) * 2. - 1., place = .5 + (vec2(alea(k + 41.1), alea(k + 7.9)) - .5) * .5;
+  float rond = 1. - smoothstep(.2, .55, length(fract(m) - place)), ecart = length(tourne - vers);
+  return vec3(rond * exp(-ecart * ecart / serre), rond, alea(k + 83.3));
 }
 void main() {
   vec3 encre = voile == 1 ? vec3(genre >= 5 ? 1. : .62) : texture(carte, clamp((uv - .5) * .992 + .5 - decale, .002, .998)).rgb;
@@ -295,6 +302,25 @@ void main() {
     float eclat = pow(clamp(face * .5 + .5, 0., 1.), genre == 1 ? 2.2 : 3.) * 1.25;
     c += film * eclat * (.05 + trait * 1.05) * (.2 + .8 * gris) * .74 * trace * force;
     c += film * pow(max(face, 0.), 3.) * trait * .42 * trace * force;
+    if (genre == 0) {
+      // Le film brille à travers l'encre : des nappes de couleur, et une poudre de points qui scintillent dès que la carte bouge, même sur le noir.
+      float fort = force * (dedans >= 3 ? 1.1 : 2.), nappe = bruit(q * 3.2 + 7.) + .35 * bruit(q * 8.);
+      float large = bande(length((q - lampe) * vec2(.8, 1.)), .55);
+      vec3 couleur = arc(nappe * .9 + length(q - lampe) * 1.1 + penche.x * .5 + penche.y * .4);
+      // Où est la poudre : partout un peu ; depuis Méga-Évolution, surtout sur les couleurs vives et la bordure, et les personnages n'ont que leurs sillons.
+      vec3 autour = voile == 1 ? vec3(.5) : textureLod(carte, uv, 3.).rgb;
+      float haut = max(autour.r, max(autour.g, autour.b)), vive = (haut - min(autour.r, min(autour.g, autour.b))) / (haut + .08);
+      float bord = 1. - cadre(uv, vec4(.045, .033, .955, .967), vec2(.01));
+      float ou = points == 2 ? max(bord * .8, voile == 1 ? .5 : .16 + .84 * smoothstep(.55, .85, vive) * smoothstep(.3, .6, haut)) : .55 + .3 * smoothstep(.45, .7, bruit(q * 5. + 31.));
+      float taille = max(3.2, 1.6 * fwidth(uv.x * T.x)); // jamais plus fins qu'un point de l'écran
+      vec2 vers = (lampe - q) * 1.05;
+      vec3 fins = grains(taille, vers, .3), gros = grains(taille * 1.9, vers * 1.1 + .05, .13);
+      c *= 1. - (1. - fins.y) * .22 * ou * fort * (.4 + .6 * large); // entre les grains, l'encre reste sombre
+      c += (c * (couleur - .3) * .3 + couleur * .035 * (.25 + .75 * gris)) * large * fort * (1. - .55 * gris);
+      float vif = min(1., (fins.x * .62 + gros.x * .9) * ou * (points == 2 ? .95 + .35 * large : .5 + .5 * large) * (.4 + .6 * sqrt(gris)) * fort);
+      vec3 teinte = mix(vec3(1.), arc((gros.x > fins.x ? gros.z : fins.z) + nappe), .42);
+      c = c * (1. - vif * .5) + teinte * vif * .95;
+    }
     if (genre == 2) { float x = dot(q - lampe, vec2(.8, .6)); c += vec3(1., .84, .46) * (bande(x, .2) + .5 * bande(abs(x) - .66, .15)) * (.1 + .9 * gris) * .17 * force; } // un large reflet doré qui glisse
     if (dedans >= 3) { // une réimpression : gravée comme une alternative, mais sur un film qui brille partout, et que de larges arcs-en-ciel traversent
       float biais = dot(q, vec2(.82, .57)) - dot(lampe, vec2(.82, .57));
@@ -314,10 +340,10 @@ void main() {
     float raies = pow(.5 + .5 * sin(biais * 9.4 + sin(biais * 3.7) * 1.6), 5.);
     vec3 couleurs = arc(biais * 1.55 + q.y * .5);
     float ton = (r.b - .5) * 2.;
-    float k = (.7 + lueur * .62 * (.78 + .44 * grain)) * (1. + ton * contraste) * (.93 + .14 * fin);
+    float k = (.72 + lueur * .46 * (.78 + .44 * grain)) * (1. + ton * contraste) * (.93 + .14 * fin);
     vec3 metal = encre * (k < 1. ? k : 1. + .38 * (1. - exp((1. - k) * 1.6))); // un éclat trop fort mangerait le texte
-    metal *= mix(vec3(1.), .55 + .95 * couleurs, irise * (.35 + .65 * max(raies, lueur * .5)));
-    metal += (mix(vec3(1.), couleurs, min(irise * 2., .85)) * irise * raies * (.45 + lueur) * .5 + lueur * .085 * (.7 + .6 * grain)) * (.1 + .9 * gris) * (1. + ton * contraste * 1.5);
+    metal *= mix(vec3(1.), .55 + .95 * couleurs, irise * .78 * (.35 + .65 * max(raies, lueur * .5)));
+    metal += (mix(vec3(1.), couleurs, min(irise * 2., .85)) * irise * raies * (.45 + lueur) * .33 + lueur * .055 * (.7 + .6 * grain)) * (.1 + .9 * gris) * (1. + ton * contraste * 1.5);
     if (voile == 1) metal *= .9; // posée en produit sur l'image : elle fonce, elle teinte, et le texte reste noir
     c = mix(c, metal, ou * force);
   } else if (points == 1) {
@@ -531,7 +557,7 @@ function allumer() {
         const { width: l, height: h } = vue.canvas;
         if (toile.width < l || toile.height < h) { toile.width = Math.max(toile.width, l); toile.height = Math.max(toile.height, h); }
         gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, toile.height - h, l, h);
-        dessiner(lumiere, [['carte', carte], ['relief', relief]], [['penche', penche], ['decale', decale], ['fenetre', fenetre], ['corps', corps], ['rayon', rayon], ['irise', irise], ['contraste', contraste], ['genre', genre, true], ['dedans', dedans, true], ['points', f.motif === 'cosmos' ? 1 : 0, true], ['force', force], ['voile', image ? 0 : 1, true]], -1);
+        dessiner(lumiere, [['carte', carte], ['relief', relief]], [['penche', penche], ['decale', decale], ['fenetre', fenetre], ['corps', corps], ['rayon', rayon], ['irise', irise], ['contraste', contraste], ['genre', genre, true], ['dedans', dedans, true], ['points', f.motif === 'cosmos' ? 1 : genre === 0 && /^me/.test(c.setId) ? 2 : 0, true], ['force', force], ['voile', image ? 0 : 1, true]], -1);
         vue.drawImage(toile, 0, 0, l, h, 0, 0, l, h);
       } };
   }
