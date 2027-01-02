@@ -34,7 +34,9 @@ export function creerTenue({ h, image, adresse, enBoitier, calme, reliefs = () =
       boite = image(c, taille);
       boite.append(defauts('recto') ?? '');
       devant = h('span', { class: 's-recto' }, boite);
-      derriere = h('span', { class: 's-verso' }, dos(defauts('verso')));
+      const revers = dos(); // imprimé à part : il a son propre décalage, plutôt à l'inverse de la face
+      if (etat) revers.style.translate = `${((50 - etat.centre[0]) * .07).toFixed(2)}% ${((etat.centre[1] - 50) * .045).toFixed(2)}%`;
+      derriere = h('span', { class: 's-verso' }, revers, defauts('verso') ?? '');
     }
     const corps = h('span', { class: 's-volume' }, h('span', { class: 's-chant' }), devant, derriere);
     const ombre = h('span', { class: 's-sous-elle' });

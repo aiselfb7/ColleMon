@@ -934,7 +934,7 @@ html[data-lieu=simulateur]::view-transition-group(simu-trait) { animation-durati
 
 /* La matière d'une carte : peinte par matiere.js à la place de son image ; en voile par-dessus quand l'image ne se laisse pas lire. */
 .simu .s-matiere { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.simu .s-voile { mix-blend-mode: color-dodge; }
+.simu .s-voile { mix-blend-mode: color-dodge; } .simu .s-voile.s-encre { mix-blend-mode: multiply; }
 .simu .visuel:has(> .s-matiere) > .s-reflet { display: none; }
 
 /* Une carte qu'on tient. --tl : sa largeur. */
@@ -949,7 +949,7 @@ html[data-lieu=simulateur]::view-transition-group(simu-trait) { animation-durati
 .simu .s-chant { background: #d9d6cf; }
 .simu .s-volume .visuel { width: 100%; height: 100%; aspect-ratio: auto; border-radius: inherit; }
 .simu .s-volume .visuel img { pointer-events: none; -webkit-user-drag: none; }
-.simu .s-volume .s-dos { box-shadow: none; }
+.simu .s-volume .s-dos { box-shadow: none; } .simu .s-volume > .s-verso:has(> .s-dos) { background: #1b2552; border-radius: 4.6% / 3.4%; }
 .simu .s-volume > :is(.s-recto, .s-verso)::after { content: ''; position: absolute; z-index: 3; inset: 0; background: linear-gradient(108deg, transparent 38%, #ffffff3d 49%, #ffffff1f 54%, transparent 62%) var(--lx, 50%) 0 / 320% 100%; pointer-events: none; }
 .simu .s-volume > .s-recto:has(.s-matiere)::after { opacity: .35; }
 .simu .s-calque { z-index: 2; pointer-events: none; }
@@ -1045,3 +1045,36 @@ html[data-lieu=simulateur]::view-transition-group(simu-trait) { animation-durati
   .simu .s-reglages .choix { justify-self: start; }
 }
 @media (prefers-reduced-motion: reduce) { .simu :is(.s-modele, .s-plan, .s-plan *, .s-roue svg) { transition: none; } }
+
+/* Ma collection : un album par série, debout sur l'étagère. */
+.simu .s-objet > .s-album { position: relative; display: grid; place-items: center; width: min(9.6rem, 94%); aspect-ratio: 3 / 4; padding: 0 .7rem 0 13%; border-radius: .25rem .6rem .6rem .25rem;
+  background: linear-gradient(90deg, #0007, #fff2 5%, #0000 8%, #0006 10.5%, #fff1 12%, #0000 16%), linear-gradient(155deg, #ffffff26, #0000 42%, #0005), var(--cuir); box-shadow: inset 0 0 0 1px #ffffff1c, .28rem .1rem 0 -.06rem #d9dde4, .42rem .2rem 0 -.1rem #8b93a0, 0 .7rem 1rem #0006; }
+.simu .s-objet > .s-album::after { content: ''; position: absolute; inset: 0 7% 0 auto; width: 3%; background: linear-gradient(90deg, #0008, #2a2c31 40%, #0009); }
+.simu .s-objet > .s-album > .s-album-logo { display: grid; justify-items: center; gap: .3rem; width: 100%; padding-right: 7%; }
+.simu .s-album .logo { width: auto; height: auto; max-width: 100%; max-height: 5rem; object-fit: contain; filter: drop-shadow(0 .15rem .3rem #000a); }
+.simu .s-album .nom-serie { color: #fff; font-weight: 700; font-size: .875rem; line-height: 1.2; overflow-wrap: anywhere; }
+.simu .s-complet .s-album { box-shadow: inset 0 0 0 2px #e8c15f, inset 0 0 1.4rem #e8c15f40, .28rem .1rem 0 -.06rem #f2dda2, .42rem .2rem 0 -.1rem #b08c36, 0 .7rem 1rem #0006; }
+.simu .s-vierge .s-album { filter: saturate(.25) brightness(.62); }
+.simu .s-rempli { display: block; width: 100%; height: .4rem; border-radius: 1rem; background: color-mix(in srgb, var(--encre) 14%, transparent); overflow: hidden; }
+.simu .s-rempli i { display: block; height: 100%; min-width: .4rem; border-radius: inherit; background: var(--accent); }
+.simu .s-vierge .s-rempli i, .simu .s-rempli i[style="width:0%"] { min-width: 0; }
+.simu .s-complet .s-rempli i { background: #e8c15f; }
+.simu .s-albums .s-etiquette { display: grid; align-content: start; justify-items: center; gap: .35rem; padding-inline: .7rem; }
+.simu .s-albums .s-nom { display: grid; place-items: center; min-height: 2.5em; line-height: 1.25; }
+.simu .s-albums .s-compte { display: flex; align-items: baseline; white-space: nowrap; justify-content: space-between; width: 100%; color: var(--discret); font-size: .875rem; }
+.simu .s-albums .s-compte strong { color: var(--encre); font-size: 1rem; }
+.simu .s-total { display: grid; justify-items: center; gap: .8rem; width: min(40rem, 100%); }
+.simu .s-total .s-rempli, .simu .s-album-tete .s-rempli { height: .6rem; }
+.simu .s-album-tete { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1rem 2rem; width: 100%; }
+.simu .s-album-tete .logo { display: block; width: auto; height: auto; max-width: 15rem; max-height: 6rem; }
+.simu .s-album-tete > div { display: grid; gap: .7rem; }
+.simu .s-absente .visuel { filter: grayscale(1) brightness(.55) contrast(.9); opacity: .55; box-shadow: none; transition: filter .2s, opacity .2s; }
+.simu .s-absente .s-carte:is(:hover, :focus-visible) .visuel { filter: none; opacity: 1; }
+.simu .s-absente > :not(.s-carte) { opacity: .6; }
+@media (max-width: 700px) {
+  .simu .s-albums .s-objet { padding-inline: .3rem; } .simu .s-albums .s-etiquette { padding-inline: .35rem; } .simu .s-albums .s-compte { font-size: .75rem; } .simu .s-albums .s-compte strong { font-size: .875rem; }
+  .simu .s-albums .s-album { border-radius: .2rem .4rem .4rem .2rem; }
+  .simu .s-album-tete { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+  .simu .s-album-tete > div { width: 100%; }
+}
+.simu .s-album .nom-serie.petit { display: none; } /* le nom est écrit dessous */

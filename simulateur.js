@@ -15,6 +15,7 @@ import { creerBoutique } from './boutique.js';
 import { creerEtagere, roue } from './etagere.js';
 import { creerTenue, lireEtat } from './carte3d.js';
 import { creerPodium } from './podium.js';
+import { creerAlbum } from './album.js';
 import { figer, poserMatiere } from './matiere.js';
 import { nomFinition, finition } from './finitions.js';
 import { CONFIG } from './joueurs-config.js';
@@ -366,7 +367,7 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
     const endroits = [
       { cle: 'boutique', nom: 'Boutique', href: '#/simulateur', pages: { classiques: ['Boosters', '#/simulateur'], coffrets: ['Coffrets', lien('coffrets')], creations: ['Créations', lien('creations')], promos: ['Promos', lien('promos')] } },
       { cle: 'reserve', nom: 'Réserve', href: lien('reserve'), pastille: pastilleReserve },
-      { cle: 'cartes', nom: 'Cartes', href: lien('cartes'), pastille: pastillePsa, pages: { cartes: ['Mes cartes', lien('cartes')], tirages: ['Plus beaux tirages', lien('tirages')] } },
+      { cle: 'cartes', nom: 'Cartes', href: lien('cartes'), pastille: pastillePsa, pages: { cartes: ['Mes cartes', lien('cartes')], collection: ['Ma collection', lien('collection')], tirages: ['Plus beaux tirages', lien('tirages')] } },
       { cle: 'vitrine', nom: 'Vitrine', href: lien('vitrine') },
       { cle: 'paliers', nom: 'Paliers', href: lien('paliers'), pastille },
       joueurs && { cle: 'joueurs', nom: 'Joueurs', href: lien('marche'), pastille: amis.pastille, pages: { marche: ['Marché', lien('marche')], amis: ['Amis', lien('amis')], classement: ['Classement', lien('classement')] } },
@@ -656,6 +657,12 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
   async function pageVitrine() {
     const { el, lumiere } = await podium.page();
     return lieu('vitrine', el, lumiere ? [adresse(lumiere, 'low')] : null);
+  }
+
+  const album = creerAlbum({ h, api, choix, logo, image, numero, symbole, dollars, pluriel, enGrand, lien });
+  async function pageCollection(id) {
+    if (!id) { const { el } = await album.etagere(); return lieu('collection', el); }
+    try { return lieu('collection', (await album.ouvert(id)).el); } catch (e) { return lieu('collection', h('div', { class: 's-tirages' }, h('h1', {}, 'Album introuvable'), h('p', {}, e.message), h('a', { class: 'bouton fort', href: lien('collection') }, 'Voir ma collection'))); }
   }
 
   /** Les paramètres du simulateur, propres à cet appareil, sauf « Recommencer à zéro ». */
@@ -1398,6 +1405,6 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
   return async () => {
     await ouvrirCompte();
     const [, , page = '', arg = ''] = location.hash.split('/').map(decodeURIComponent);
-    return page === 'booster' && arg ? pageBooster(arg) : page === 'coffret' && arg ? pageCoffret(arg) : page === 'cadeau' && arg ? pageCadeau(arg) : page === 'reserve' ? (arg ? pageOuvrirReserve(arg) : pageReserve()) : page === 'coffrets' ? pageCoffrets() : page === 'creations' ? pageCreations() : page === 'promos' ? pagePromos() : page === 'creation' && arg ? pageCreation(arg) : page === 'cartes' ? pageCartes() : page === 'retours' ? pageRetours() : page === 'tirages' ? pageTirages() : page === 'vitrine' ? pageVitrine() : page === 'reglages' ? pageReglages() : page === 'paliers' ? pagePaliers() : marche && page === 'marche' ? lieu('marche', await marche.page(arg)) : amis && page === 'amis' ? lieu('amis', await amis.page()) : joueurs && page === 'classement' ? lieu('classement', await joueurs.page()) : joueurs && page === 'joueur' && arg ? lieu('classement', await joueurs.pageJoueur(arg)) : pageBoosters();
+    return page === 'booster' && arg ? pageBooster(arg) : page === 'coffret' && arg ? pageCoffret(arg) : page === 'cadeau' && arg ? pageCadeau(arg) : page === 'reserve' ? (arg ? pageOuvrirReserve(arg) : pageReserve()) : page === 'coffrets' ? pageCoffrets() : page === 'creations' ? pageCreations() : page === 'promos' ? pagePromos() : page === 'creation' && arg ? pageCreation(arg) : page === 'cartes' ? pageCartes() : page === 'retours' ? pageRetours() : page === 'tirages' ? pageTirages() : page === 'vitrine' ? pageVitrine() : page === 'collection' ? pageCollection(arg) : page === 'reglages' ? pageReglages() : page === 'paliers' ? pagePaliers() : marche && page === 'marche' ? lieu('marche', await marche.page(arg)) : amis && page === 'amis' ? lieu('amis', await amis.page()) : joueurs && page === 'classement' ? lieu('classement', await joueurs.page()) : joueurs && page === 'joueur' && arg ? lieu('classement', await joueurs.pageJoueur(arg)) : pageBoosters();
   };
 }

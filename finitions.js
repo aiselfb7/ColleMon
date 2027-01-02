@@ -1,5 +1,5 @@
 // De quoi est faite une carte : quel relief, quel reflet, et où. Sert au simulateur comme aux titres de vente.
-// Relief des alternatives et des full arts : tcym.co.uk, mydextcg.com et yaykey.com. Motif des reverses, série par série : la page Holofoil de Bulbapedia et folio.fyi (relevés le 2 janvier 2027).
+// Relief des alternatives et des full arts : tcym.co.uk, mydextcg.com et yaykey.com. Motif des reverses, série par série : la page Holofoil de Bulbapedia et folio.fyi, puis de vraies photos, une époque après l'autre (relevés le 2 janvier 2027).
 
 /** Les alternatives d'avant 2023. Leur rareté est celle des autres cartes entièrement illustrées : elles ont été reconnues à l'œil. */
 export const ALT = {
@@ -71,23 +71,53 @@ export function typeDe({ setId, number }) {
 
 // --- Les reverses -----------------------------------------------------------------
 
-/** Les séries à motif, de la première à la dernière d'un même bloc. Ce qui n'y est pas est uni. `dedans` : le reflet est dans l'illustration, pas autour ; `coeur` : sur le Pokémon lui-même. */
+/** « pokemon », « dresseur », « energie » (spéciale) ou « base » (énergie de base, illustrée d'un bord à l'autre). */
+export const sorteDe = (c) => (/^Énergie/.test(c.name) ? (c.rarity === 'Commune' || / de base$/.test(c.name) || Number(c.number) >= (SANS_REVERSE[c.setId] ?? Infinity) ? 'base' : 'energie') : TYPES[c.setId] && !typeDe(c) ? 'dresseur' : 'pokemon');
+
+/** Les énergies de base qui n'ont jamais été imprimées en reverse, à partir de ce numéro : TCGplayer n'en a jamais vu passer une (relevé le 2 janvier 2027). */
+const SANS_REVERSE = { ecard1: 160, ex9: 101, ex13: 105, ex16: 103, hgss1: 115, col1: 88, xy1: 132 };
+/** Cette carte existe-t-elle en reverse ? Les holos d'Aquapolis et de Skyridge, numérotées à part (H01…), n'en ont pas non plus. */
+export const aUneReverse = (c) => !(Number(c.number) >= SANS_REVERSE[c.setId]) && !(/^ecard[23]$/.test(c.setId) && (/^H/.test(c.number) || Number(c.number) > c.official));
+
+/**
+ * Les séries, de la première à la dernière d'un même bloc. `dedans` : le reflet est dans l'illustration, pas autour ; `coeur` : sur le Pokémon lui-même.
+ * `irise` : le film fait des arcs-en-ciel ; depuis Épée et Bouclier, c'est un miroir, qui ne renvoie que la couleur de la carte. `bord` : la bordure brille aussi.
+ */
 const REVERSES = [
-  [/^lc$/, { motif: 'feux' }], // Legendary Collection
+  [/^lc$/, { motif: 'feux', irise: .5, bord: true }], // Legendary Collection
+  [/^(ecard[123]|ex[1-4]|dp\d|pl\d|hgss\d|col1)$/, { motif: 'uni', irise: .2, bord: true }], // d'Expedition à Team Magma vs Team Aqua, puis de Diamant et Perle à L'Appel des Légendes
   [/^ex5$/, { motif: 'energies', dedans: true }], // Légendes Oubliées
   [/^ex[67]$/, { motif: 'energies', dedans: true, balle: true }], // Rouge Feu & Vert Feuille, Team Rocket Returns
   [/^ex8$/, { motif: 'moulinets', dedans: true }], // Deoxys
   [/^ex9$/, { motif: 'balles-etoiles', dedans: true }], // Émeraude
   [/^(ex10|exu)$/, { motif: 'balles-relief', dedans: true }], // Forces Cachées
-  [/^ex1[1-46]$/, { motif: 'uni', dedans: true }], // d'Espèces Delta à Gardiens du Pouvoir
-  [/^ex15$/, { motif: 'uni', dedans: true, coeur: true }], // Île des Dragons
-  [/^(bw([2-9]|1\d)|xy([1-9]|1[01])|g1)$/, { motif: 'type' }], // de Pouvoirs Émergents à Offensive Vapeur
-  [/^(sm\d|det1)/, { motif: 'grand-type' }], // Soleil et Lune
-  [/^(swsh|cel25$)/, { motif: 'tuiles' }], // Épée et Bouclier
-  [/^sv/, { motif: 'petites-tuiles' }], // Écarlate et Violet
-  [/^me02\.5$/, { motif: 'type' }], // Héros Transcendants : le symbole du type, pas de reverse ordinaire
+  [/^ex1[1-46]$/, { motif: 'glace', dedans: true }], // d'Espèces Delta à Gardiens du Pouvoir
+  [/^ex15$/, { motif: 'glace', dedans: true, coeur: true }], // Île des Dragons
+  [/^(bw([2-9]|1\d)|xy([1-9]|1[01])|g1)$/, { motif: 'type', irise: .3 }], // de Pouvoirs Émergents à Offensive Vapeur
+  [/^(sm\d|det1)/, { motif: 'grand-type', irise: .3 }], // Soleil et Lune
+  [/^(swsh|cel25$)/, { motif: 'chevrons' }], // Épée et Bouclier
+  [/^sv/, { motif: 'paves' }], // Écarlate et Violet
+  [/^me02\.5$/, { motif: 'rond' }], // Héros Transcendants : le symbole du type, pas de reverse ordinaire
 ];
-const reverseDe = (setId) => REVERSES.find(([serie]) => serie.test(setId))?.[1] ?? { motif: 'uni' };
+const reverseDe = (setId) => REVERSES.find(([serie]) => serie.test(setId))?.[1] ?? { motif: 'uni', ...(/^(bw|dv|dc|xy)/.test(setId) && { irise: .2 }) };
+
+/** Où est l'illustration, [gauche, haut, droite, bas] de 0 à 1, mesurée sur une carte de chaque époque : un Pokémon, un dresseur, une énergie spéciale. */
+const FENETRES = [
+  [/^(lc|base|gym|neo|xy12)/, [.115, .127, .89, .525], [.115, .2, .89, .5], [.1, .13, .9, .6]],
+  [/^ecard/, [.11, .13, .955, .487], [.08, .172, .9, .522], [.11, .09, .975, .675]],
+  [/^ex/, [.085, .097, .925, .468], [.1, .158, .89, .5], [.055, .09, .945, .69]],
+  [/^(dp|pl)/, [.082, .1, .918, .498], [.085, .137, .88, .497], [.055, .09, .945, .69]],
+  [/^(hgss|col)/, [.07, .1, .93, .52], [.08, .147, .92, .54], [.065, .1, .935, .69]],
+  [/^(bw|dv|xy|g1|dc)/, [.085, .1, .925, .498], [.095, .16, .91, .515], [.05, .1, .95, .63]],
+  [/^(sm|det)/, [.08, .1, .92, .475], [.08, .145, .915, .52], [.045, .13, .955, .655]],
+  [/^(swsh|cel)/, [.075, .1, .93, .475], [.08, .138, .92, .525], [.045, .135, .955, .645]],
+  [/./, [.08, .096, .925, .475], [.08, .138, .92, .517], [.04, .135, .955, .64]],
+];
+/** La fenêtre d'une carte ; rien pour une énergie de base : son film va d'un bord à l'autre. */
+export function fenetreDe(c) {
+  const rang = { pokemon: 1, dresseur: 2, energie: 3 }[sorteDe(c)];
+  return rang ? FENETRES.find(([serie]) => serie.test(c.setId ?? ''))[rang] : null;
+}
 
 /** Les holos ordinaires : un seul fond brillant par époque, derrière le Pokémon. */
 const holoDe = (setId) => (/^base[123]$/.test(setId) ? 'etoiles' : /^(base|neo|gym|ecard|ex|dp|pl|hgss|col|np|pop)/.test(setId) ? 'cosmos' : /^(bw|dv)/.test(setId) ? 'traits' : /^(xy|g1|dc)/.test(setId) ? 'biais' : /^(sm|det)/.test(setId) ? 'toile' : /^(swsh|cel)/.test(setId) ? 'lignes' : 'mirage');
@@ -95,10 +125,11 @@ const holoDe = (setId) => (/^base[123]$/.test(setId) ? 'etoiles' : /^(base|neo|g
 /**
  * La finition d'une carte : { genre, motif, dedans, … }. `genre` :
  * « alt », des sillons serrés qui suivent le dessin, comme une empreinte ; « full », de petites vagues gravées sur toute la carte ; « or », gravée et dorée ;
- * « ar », brillante et lisse ; « holo », seul le fond de l'illustration brille ; « brillante », toute la carte, sans relief ; « reverse » ; « mate ».
+ * « reimpression », toute la carte brille sous une trame très fine, et sa bordure est dorée ; « ar », brillante et lisse ; « holo », seul le fond de l'illustration brille ; « brillante », toute la carte, sans relief ; « reverse » ; « mate ».
  */
 export function finition(c, kind = '') {
   if (kind === 'reverse') return { genre: 'reverse', type: typeDe(c), energie: /^Énergie/.test(c.name), ...reverseDe(c.setId) };
+  if (c.setId === '30th-c' || c.rarity === 'Collection Classique') return { genre: 'reimpression', doree: c.setId === '30th-c' };
   const n = Number(c.number);
   const r = c.rarity ?? '';
   if (ALT[c.setId]?.includes(n) || ['Illustration spéciale rare', 'RGB Rare', 'Futuristic Rare', 'Mega Attack Rare'].includes(r)) return { genre: 'alt' };
@@ -112,6 +143,6 @@ export function finition(c, kind = '') {
 }
 /** Ce que la page en dit. */
 export const nomFinition = ({ genre, motif }) => ({
-  alt: 'Texturée : des sillons comme une empreinte digitale', full: 'Texturée : de petites vagues sur toute la carte', or: 'Gravée et dorée', ar: 'Brillante et lisse', holo: 'Illustration holographique', brillante: 'Brillante',
-  reverse: { feux: 'Reverse feux d’artifice', energies: 'Reverse à symboles d’énergie', moulinets: 'Reverse à moulinets', 'balles-etoiles': 'Reverse à Poké Balls et étoiles', 'balles-relief': 'Reverse à Poké Balls en relief', type: 'Reverse au symbole de son type', 'grand-type': 'Reverse au grand symbole de son type', tuiles: 'Reverse en tuiles', 'petites-tuiles': 'Reverse en petites tuiles', uni: 'Reverse miroir' }[motif],
+  alt: 'Texturée : des sillons comme une empreinte digitale', full: 'Texturée : de petites vagues sur toute la carte', or: 'Gravée et dorée', ar: 'Brillante et lisse', holo: 'Illustration holographique', reimpression: 'Réimpression entièrement brillante', brillante: 'Brillante',
+  reverse: { feux: 'Reverse feux d’artifice', energies: 'Reverse à symboles d’énergie', moulinets: 'Reverse à moulinets', 'balles-etoiles': 'Reverse à Poké Balls et étoiles', 'balles-relief': 'Reverse à Poké Balls en relief', glace: 'Reverse brillante dans l’illustration', type: 'Reverse aux symboles de son type', 'grand-type': 'Reverse au grand symbole de son type', chevrons: 'Reverse en chevrons', paves: 'Reverse en galets, avec son médaillon', rond: 'Reverse au symbole d’énergie', uni: 'Reverse miroir' }[motif],
 }[genre] ?? '');

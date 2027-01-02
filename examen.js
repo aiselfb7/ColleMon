@@ -11,7 +11,6 @@ const LOUPE = 118; // rayon du verre, dans la scène
 const ZOOM = 3.5;
 const REPOS = { x: 742, y: 860 }; // où attend la loupe
 const EPAULE = { x: 668, y: 408 };
-const SOMBRE = '#17191d';
 
 const nombre = (n) => String(n).replace('.', ',');
 const borne = (n, a, b) => Math.max(a, Math.min(b, n));
@@ -19,11 +18,33 @@ export const NOMS_CRITERES = { centrage: 'Centrage', coins: 'Coins', bords: 'Bor
 
 // --- Les défauts dessinés sur la carte --------------------------------------------
 
-/** Un contour irrégulier entre deux lignes : `points` [[x, y, nx, ny]…] et l'épaisseur du blanc, qui varie. */
-function dechire(points, epaisseur, hasard) {
-  const dehors = points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`);
-  const dedans = points.map(([x, y, nx, ny], i) => { const bout = Math.min(1, i / 2, (points.length - 1 - i) / 2); const e = epaisseur * bout * (.35 + hasard() * .9); return `${(x + nx * e).toFixed(1)} ${(y + ny * e).toFixed(1)}`; }).reverse();
-  return `M${dehors.join('L')}L${dedans.join('L')}Z`;
+/**
+ * Une carte qui blanchit : l'encre saute par minuscules éclats, le papier apparaît. Serrés sur l'arête, ils s'espacent vers l'intérieur.
+ * `points` [[x, y, nx, ny]…] : l'arête, et le côté de la carte ; `fond` : jusqu'où ils vont ; 1 000 = la largeur de la carte, donc 16 pour un millimètre.
+ */
+function blanchir(points, combien, fond, gros, hasard) {
+  const tons = [['#fbfaf7', .96], ['#efece5', .74], ['#e2ddd2', .5]].map(([fill, opacite]) => ({ fill, opacite, d: '' }));
+  const foyers = Array.from({ length: 2 + Math.floor(hasard() * 3) }, () => .12 + hasard() * .76); // l'usure n'est jamais régulière : elle a ses foyers
+  for (let k = 0; k < combien; k++) {
+    const u = hasard() < .62 ? foyers[Math.floor(hasard() * foyers.length)] + (hasard() + hasard() - 1) * .2 : hasard();
+    if (u <= 0 || u >= 1) continue;
+    const i = Math.min(points.length - 2, Math.floor(u * (points.length - 1)));
+    const t = u * (points.length - 1) - i;
+    const [a, b] = [points[i], points[i + 1]];
+    const mi = (n) => a[n] + (b[n] - a[n]) * t;
+    const bout = Math.min(1, u * 6, (1 - u) * 6);
+    const loin = fond * hasard() ** 2.7 * bout;
+    const r = (.7 + gros * hasard() ** 3.2) * (1 - .5 * loin / fond);
+    const [x, y] = [mi(0) + mi(2) * loin, mi(1) + mi(3) * loin];
+    const [long, biais] = [1 + hasard() * 1.3, Math.atan2(b[1] - a[1], b[0] - a[0]) + (hasard() - .5) * .9]; // un peu étirés le long de l'arête
+    tons[loin < fond * .1 ? 0 : Math.floor(hasard() * 3)].d += `M${Array.from({ length: 6 }, (_, n) => { const g = n / 6 * Math.PI * 2; const q = r * (.6 + hasard() * .7); const [p, v] = [Math.cos(g) * q * long, Math.sin(g) * q]; return `${(x + p * Math.cos(biais) - v * Math.sin(biais)).toFixed(1)} ${(y + p * Math.sin(biais) + v * Math.cos(biais)).toFixed(1)}`; }).join('L')}Z`;
+  }
+  return tons.filter((t) => t.d).map((t) => svg('path', { d: t.d, fill: t.fill, 'fill-opacity': t.opacite }));
+}
+/** Le mince filet de papier à nu, sur la tranche, coupé par endroits. */
+function filet(points, large, hasard) {
+  const d = points.slice(1).map((p, i) => (hasard() < .28 ? '' : `M${points[i][0].toFixed(1)} ${points[i][1].toFixed(1)}L${p[0].toFixed(1)} ${p[1].toFixed(1)}`)).join('');
+  return svg('path', { d, fill: 'none', stroke: '#f3f0ea', 'stroke-width': large, 'stroke-opacity': .8 });
 }
 /** Les points le long d'un coin arrondi, avec un bout droit de chaque côté. */
 function autourDuCoin(x, y, bout) {
@@ -39,36 +60,41 @@ function leLongDuBord(x, y, longueur) {
   const debout = x === 0 || x === 1;
   return Array.from({ length: n + 1 }, (_, i) => { const d = (i / n - .5) * longueur; return debout ? [x * L, y * H + d, x ? -1 : 1, 0] : [x * L + d, y * H, 0, y ? -1 : 1]; });
 }
-const tache = (x, y, r, hasard) => `M${Array.from({ length: 9 }, (_, i) => { const a = i / 9 * Math.PI * 2; const q = r * (.65 + hasard() * .6); return `${(x + Math.cos(a) * q).toFixed(1)} ${(y + Math.sin(a) * q).toFixed(1)}`; }).join('L')}Z`;
+/** Une rayure : un trait fin, qui pâlit et se coupe. */
+function griffe(l, courbe, large, opacite, hasard) {
+  const n = 9; const plis = hasard() * 6;
+  const p = Array.from({ length: n + 1 }, (_, i) => { const u = i / n; return [(u - .5) * l, Math.sin(u * Math.PI) * courbe + Math.sin(u * 7 + plis) * l * .006]; });
+  return p.slice(1).map((b, i) => { const a = p[i]; const fin = Math.sin((i + .7) / (n + .4) * Math.PI); return hasard() < .1 ? null : svg('path', { d: `M${a.map((v) => v.toFixed(1)).join(' ')}L${b.map((v) => v.toFixed(1)).join(' ')}`, fill: 'none', stroke: '#fff', 'stroke-width': (large * (.5 + fin * .5)).toFixed(2), 'stroke-linecap': 'round', 'stroke-opacity': (opacite * (.35 + fin * .65)).toFixed(2) }); }).filter(Boolean);
+}
 
-/** Un défaut, dessiné à sa place. */
+/** Un défaut, dessiné à sa place et à sa taille : un coin blanchi ne fait pas un millimètre. */
 export function dessinDefaut(d) {
   const hasard = hasardDe(d.graine);
   const [x, y, t] = [d.x * L, d.y * H, d.taille];
-  const blanc = { fill: '#f6f3ec' };
-  const fibre = { fill: '#cfc8ba' };
   const tourne = { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${d.angle})` };
-  const trait = (chemin, large, couleur, opacite = 1) => svg('path', { d: chemin, fill: 'none', stroke: couleur, 'stroke-width': large, 'stroke-linecap': 'round', 'stroke-opacity': opacite });
+  const coin = (bout) => autourDuCoin(d.x, d.y, bout);
+  const bord = (longueur) => leLongDuBord(d.x, d.y, longueur);
   const g = {
-    'micro-point': () => { const p = autourDuCoin(d.x, d.y, 12)[9]; return [svg('path', { d: tache(p[0] + p[2] * 5, p[1] + p[3] * 5, 7 * t, hasard), ...blanc })]; },
-    'coin-blanchi': () => { const p = autourDuCoin(d.x, d.y, 34 * t); return [svg('path', { d: dechire(p, 15 * t, hasard), ...fibre }), svg('path', { d: dechire(p, 10 * t, hasard), ...blanc })]; },
-    'coin-emousse': () => { const p = autourDuCoin(d.x, d.y, 74 * t); return [svg('path', { d: dechire(p, 40 * t, hasard), ...fibre }), svg('path', { d: dechire(p, 30 * t, hasard), ...blanc }), svg('path', { d: dechire(p.slice(4, 15), 15 * t, hasard), fill: SOMBRE }), trait(`M${p[3][0]} ${p[3][1] - (d.y ? 46 : -46)}L${p[15][0] - (d.x ? 46 : -46)} ${p[15][1]}`, 3, '#0009')]; },
-    eclat: () => { const p = leLongDuBord(d.x, d.y, 34 * t); return [svg('path', { d: dechire(p, 11 * t, hasard), ...blanc })]; },
-    lisere: () => { const p = leLongDuBord(d.x, d.y, 190 * t); return [svg('path', { d: dechire(p, 13 * t, hasard), ...fibre }), svg('path', { d: dechire(p, 9 * t, hasard), ...blanc })]; },
-    'bord-ecaille': () => { const p = leLongDuBord(d.x, d.y, 330 * t); return [svg('path', { d: dechire(p, 27 * t, hasard), ...fibre }), svg('path', { d: dechire(p, 20 * t, hasard), ...blanc }), svg('path', { d: dechire(leLongDuBord(d.x, d.y, 70 * t), 13, hasard), fill: SOMBRE })]; },
-    ligne: () => [trait(`M${x - 190 * t} ${y}H${x + 190 * t}`, 2.6, '#ffffff', .75), trait(`M${x - 190 * t} ${y + 3}H${x + 190 * t}`, 1.6, '#000000', .35)],
-    point: () => [svg('path', { d: tache(x, y, 9 * t, hasard), fill: '#f4f1ea', 'fill-opacity': .92 }), svg('circle', { cx: x, cy: y, r: 14 * t, fill: 'none', stroke: '#0006', 'stroke-width': 2 })],
-    'micro-rayures': () => [svg('g', tourne, Array.from({ length: 5 + d.gravite * 2 }, () => { const [a, b, l] = [(hasard() - .5) * 130 * t, (hasard() - .5) * 60 * t, (30 + hasard() * 70) * t]; return trait(`M${a - l / 2} ${b}q${l / 2} ${(hasard() - .5) * 9} ${l} ${(hasard() - .5) * 8}`, 1.8 + hasard(), '#ffffff', .5 + hasard() * .35); }))],
-    rayure: () => [svg('g', tourne, trait(`M${-115 * t} 2q${115 * t} ${-13} ${230 * t} 3`, 4, '#000000', .4), trait(`M${-115 * t} 0q${115 * t} ${-13} ${230 * t} 3`, 3.4, '#ffffff', .95))],
-    'rayure-profonde': () => [svg('g', tourne, trait(`M${-185 * t} 5q${185 * t} ${-20} ${370 * t} 4`, 9, '#000000', .45), trait(`M${-185 * t} 0q${185 * t} ${-20} ${370 * t} 4`, 7, '#efeae0'), trait(`M${-60 * t} 12q${60 * t} ${-9} ${150 * t} 0`, 3, '#ffffff', .8))],
-    pli: () => { const bosses = Array.from({ length: 9 }, (_, i) => `${((i - 4) * 58 * t).toFixed(0)} ${((hasard() - .5) * 13).toFixed(0)}`).join('L'); return [svg('g', { ...tourne }, svg('path', { d: `M${bosses}L${232 * t} 46L${-232 * t} 46Z`, fill: 'url(#x-pli)' }), trait(`M${bosses}`, 7, '#000000', .42), trait(`M${bosses}`, 4, '#f3efe6', .95))]; },
+    'micro-point': () => blanchir(coin(10).slice(5, 14), 9, 6 * t, 2.6, hasard),
+    'coin-blanchi': () => [filet(coin(26 * t).slice(3, 16), 1.8, hasard), ...blanchir(coin(34 * t), 95, 13 * t, 3.4, hasard)],
+    'coin-emousse': () => [filet(coin(52 * t), 3.4, hasard), ...blanchir(coin(74 * t), 260, 30 * t, 4.6, hasard), ...blanchir(coin(20).slice(4, 15), 90, 11 * t, 4.2, hasard)],
+    eclat: () => blanchir(bord(40 * t), 16, 5 * t, 3, hasard),
+    lisere: () => [filet(bord(150 * t), 1.5, hasard), ...blanchir(bord(230 * t), 110, 7.5 * t, 2.9, hasard)],
+    'bord-ecaille': () => [filet(bord(300 * t), 2.6, hasard), ...blanchir(bord(400 * t), 260, 14 * t, 4.4, hasard), ...blanchir(bord(90 * t), 60, 17 * t, 5.4, hasard)],
+    ligne: () => [svg('path', { d: `M${x - 260 * t} ${y}H${x + 260 * t}`, fill: 'none', stroke: '#fff', 'stroke-width': 1.1, 'stroke-opacity': .5 }), svg('path', { d: `M${x - 260 * t} ${y + 1.3}H${x + 260 * t}`, fill: 'none', stroke: '#000', 'stroke-width': .8, 'stroke-opacity': .2 })],
+    point: () => [svg('circle', { cx: x, cy: y, r: 2.6 * t, fill: '#f7f5f0', 'fill-opacity': .9 }), svg('circle', { cx: x, cy: y, r: 5.2 * t, fill: 'none', stroke: '#000', 'stroke-opacity': .16, 'stroke-width': .9 })],
+    'micro-rayures': () => [svg('g', tourne, Array.from({ length: 6 + d.gravite * 4 }, () => svg('g', { transform: `translate(${((hasard() - .5) * 190 * t).toFixed(0)} ${((hasard() - .5) * 110 * t).toFixed(0)}) rotate(${((hasard() - .5) * 26).toFixed(0)})` }, griffe((30 + hasard() * 110) * t, (hasard() - .5) * 8, .9, .3 + hasard() * .3, hasard))))],
+    rayure: () => [svg('g', tourne, griffe(250 * t, -9, 1.7, .85, hasard), svg('g', { transform: 'translate(9 7)' }, griffe(120 * t, -5, 1, .4, hasard)))],
+    'rayure-profonde': () => { const p = Array.from({ length: 13 }, (_, i) => [(i / 12 - .5) * 330 * t, Math.sin(i / 12 * Math.PI) * -12, 0, i % 2 ? 1 : -1]); return [svg('g', tourne, griffe(360 * t, -12, 2.8, .95, hasard), blanchir(p, 46, 5, 2.4, hasard), svg('g', { transform: 'translate(4 10)' }, griffe(190 * t, -7, 1.1, .45, hasard)))]; },
+    // Un pli : la surface casse en ligne brisée, l'encre saute tout du long, et un côté prend l'ombre.
+    pli: () => { const p = Array.from({ length: 15 }, (_, i) => [(i / 14 - .5) * 430 * t, (hasard() - .5) * 9, 0, i % 2 ? 1 : -1]); const trace = p.map(([a, b]) => `${a.toFixed(1)} ${b.toFixed(1)}`).join('L'); return [svg('g', tourne, svg('path', { d: `M${trace}L${215 * t} 26L${-215 * t} 26Z`, fill: 'url(#x-pli)' }), svg('path', { d: `M${trace}`, fill: 'none', stroke: '#000', 'stroke-width': 2.6, 'stroke-opacity': .25, transform: 'translate(0 1.6)' }), filet(p, 2, hasard), blanchir(p, 120, 5.5, 3, hasard))]; },
   }[d.type]();
   return svg('g', { class: `s-defaut${/^(ligne|point|micro-rayures|rayure)$/.test(d.type) ? ' s-au-jour' : ''}` }, g);
 }
 
 /** Les défauts d'une face, posés sur elle. */
 export const calque = (defauts) => svg('svg', { class: 's-calque', viewBox: `0 0 ${L} ${H}`, 'aria-hidden': 'true' },
-  svg('defs', {}, svg('linearGradient', { id: 'x-pli', x1: 0, y1: 0, x2: 0, y2: 1 }, svg('stop', { offset: 0, 'stop-color': '#000', 'stop-opacity': .4 }), svg('stop', { offset: 1, 'stop-color': '#000', 'stop-opacity': 0 }))), defauts.map(dessinDefaut));
+  svg('defs', {}, svg('linearGradient', { id: 'x-pli', x1: 0, y1: 0, x2: 0, y2: 1 }, svg('stop', { offset: 0, 'stop-color': '#000', 'stop-opacity': .2 }), svg('stop', { offset: 1, 'stop-color': '#000', 'stop-opacity': 0 }))), defauts.map(dessinDefaut));
 
 /** De combien décaler l'image pour que le cadre ait vraiment ce centrage. */
 const decale = ([g, h]) => `${((g - 50) / 50 * 4.2).toFixed(2)}% ${((h - 50) / 50 * 3.1).toFixed(2)}%`;

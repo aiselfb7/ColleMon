@@ -1,21 +1,22 @@
 // La matière d'une carte : son relief et ses reflets, qui changent quand on l'incline. Quoi et où : finitions.js.
 // Tout est dessiné par la carte graphique, une seule fois pour le relief (gardé en mémoire), puis à chaque mouvement pour la lumière.
 // Une image que son site ne laisse pas lire reçoit les mêmes reflets, posés par-dessus comme un voile.
-import { finition } from './finitions.js';
+import { fenetreDe, finition } from './finitions.js';
 
 const [L, H] = [736, 1024]; // le relief
 const GARDES = 10; // reliefs gardés en mémoire
+const PAS = 5.8; // d'un sillon d'une alternative au suivant : environ cent trente sur la largeur d'une vraie carte
 
 // --- Les motifs des reverses et des holos ------------------------------------------
 // Un dessin dont la couleur dit comment le film est orienté à cet endroit : deux voisins orientés autrement ne s'allument pas ensemble.
-// Rouge et vert : la direction (un angle doublé) ; bleu : la force du reflet.
+// Rouge et vert : la direction (un angle doublé) ; bleu : la force du reflet, ou, pour une reverse, le ton de l'encre.
 
 const teinte = (degres, force = 1) => { const a = degres * Math.PI / 90; return `rgb(${[Math.cos(a), Math.sin(a)].map((v) => Math.round(127.5 + 127.5 * v)).join()},${Math.round(255 * force)})`; };
 const graine = (texte) => { let n = 2166136261; for (const c of texte) n = Math.imul(n ^ c.charCodeAt(), 16777619); return () => { n = Math.imul(n ^ (n >>> 15), 2246822507) + 0x6d2b79f5 | 0; return ((n ^ (n >>> 13)) >>> 0) / 4294967296; }; };
 
 /** Les symboles d'énergie, à notre façon : des formes simples dans un carré de 100. */
 const FORMES = {
-  G: 'M50 8C78 22 88 48 78 70 72 84 60 91 50 92 40 91 28 84 22 70 12 48 22 22 50 8ZM47 30V84H53V30Z', // une feuille
+  G: 'M50 3C80 12 96 38 91 64 86 84 68 93 55 90L53 100H47L45 90C32 93 14 84 9 64 4 38 20 12 50 3ZM48.5 20 47 88H53L51.5 20ZM47 44 27 29 25 33 47 51ZM53 44 73 29 75 33 53 51ZM47 64 19 48 18 53 47 71ZM53 64 81 48 82 53 53 71Z', // une feuille et ses nervures
   R: 'M52 6C58 26 84 38 82 64 80 84 66 94 50 94 32 94 18 82 18 64 18 50 28 42 32 30 38 38 42 42 42 50 52 40 56 24 52 6ZM50 84C60 84 66 77 65 68 64 60 56 56 54 48 46 54 35 60 35 70 35 78 41 84 50 84Z', // une flamme
   W: 'M50 6C64 30 82 46 82 64 82 82 68 94 50 94 32 94 18 82 18 64 18 46 36 30 50 6ZM34 64C34 76 42 83 52 84 44 78 41 72 41 62Z', // une goutte
   L: 'M62 4 22 54H46L34 96 80 40H54Z', // un éclair
@@ -30,65 +31,111 @@ const FORMES = {
 const BALLE = 'M50 6A44 44 0 0 1 93 44H66A16 16 0 0 0 34 44H7A44 44 0 0 1 50 6ZM7 56H34A16 16 0 0 0 66 56H93A44 44 0 0 1 7 56ZM50 40A10 10 0 1 0 50 60 10 10 0 1 0 50 40Z';
 const ETOILE = FORMES.C;
 
-/** Le film d'une carte : [contexte, hasard, type] → le dessin. */
+/**
+ * Le film d'une carte : [contexte, hasard, type, lettre du type] → le dessin.
+ * Pour une reverse, le bleu n'est plus la force du reflet mais le ton de l'encre : .5 ne change rien, moins fonce, plus éclaircit. Tout est ton sur ton, comme sur les vraies.
+ */
 const MOTIFS = {
-  uni: (g) => { const d = g.createLinearGradient(0, 0, L, H); d.addColorStop(0, teinte(20)); d.addColorStop(1, teinte(34)); g.fillStyle = d; g.fillRect(0, 0, L, H); },
-  /** Legendary Collection : des feux d'artifice serrés les uns contre les autres. */
+  uni: (g) => { const d = g.createLinearGradient(0, 0, L, H); d.addColorStop(0, teinte(20, .5)); d.addColorStop(1, teinte(34, .5)); g.fillStyle = d; g.fillRect(0, 0, L, H); },
+  /** Legendary Collection : des feux d'artifice par dizaines, les uns sur les autres, aux traits fins comme des aiguilles. */
   feux(g, hasard) {
-    g.fillStyle = teinte(70, .35); g.fillRect(0, 0, L, H);
-    const feux = [];
-    for (let essai = 0; essai < 900 && feux.length < 46; essai++) { const [x, y, r] = [hasard() * L, hasard() * H, 54 + hasard() * 62]; if (feux.every((f) => Math.hypot(f.x - x, f.y - y) > (f.r + r) * .62)) feux.push({ x, y, r }); }
-    g.lineCap = 'round';
-    for (const { x, y, r } of feux) for (let anneau = 0; anneau < 3; anneau++) {
-      const n = 14 + anneau * 7;
+    fond(g, 40, .5); g.lineCap = 'round';
+    for (let k = 0; k < 190; k++) {
+      const [x, y, r] = [hasard() * L, hasard() * H, 46 + hasard() * 84];
+      const n = Math.round(r * .62);
       for (let i = 0; i < n; i++) {
-        const a = (i + anneau * .5) / n * 2 * Math.PI;
-        const [de, vers] = [[.06, .3], [.36, .62], [.68, .97]][anneau];
-        g.strokeStyle = teinte(a * 180 / Math.PI + anneau * 25); g.lineWidth = 3 + anneau * 1.6;
-        g.beginPath(); g.moveTo(x + Math.cos(a) * r * de, y + Math.sin(a) * r * de); g.lineTo(x + Math.cos(a) * r * vers, y + Math.sin(a) * r * vers); g.stroke();
+        const a = (i + hasard() * .7) / n * 2 * Math.PI;
+        g.strokeStyle = teinte(a * 180 / Math.PI, hasard() < .42 ? .06 + hasard() * .2 : .66 + hasard() * .34); g.lineWidth = 1.5 + hasard() * 2;
+        const [de, vers] = [r * (.05 + hasard() * .5), r * (.62 + hasard() * .38)];
+        g.beginPath(); g.moveTo(x + Math.cos(a) * de, y + Math.sin(a) * de); g.lineTo(x + Math.cos(a) * vers, y + Math.sin(a) * vers); g.stroke();
       }
     }
   },
-  energies(g, hasard) { fond(g, 55, .5); semer(g, hasard, 92, (i) => Object.values(FORMES)[i % 9], 74, 20); },
+  /** Légendes Oubliées à Team Rocket Returns : de petits symboles et des étoiles semés derrière le Pokémon. */
+  energies(g, hasard) { fond(g, 55, .26); parsemer(g, hasard, 300, 10, 34, (i) => (i % 4 ? Object.values(FORMES)[i % 9] : FORMES.Y)); },
+  /** D'Espèces Delta à Gardiens du Pouvoir : un film lisse, dans l'illustration seulement. */
+  glace(g) { const d = g.createLinearGradient(0, 0, L, H * .6); d.addColorStop(0, teinte(18)); d.addColorStop(1, teinte(46)); g.fillStyle = d; g.fillRect(0, 0, L, H); },
   /** EX Deoxys : des carreaux dont chaque quartier brille à son tour. */
   moulinets(g) {
-    const c = L / 11;
-    for (let j = 0; j * c < H; j++) for (let i = 0; i < 11; i++) for (let q = 0; q < 8; q++) {
+    const c = L / 15;
+    for (let j = 0; j * c < H; j++) for (let i = 0; i < 15; i++) for (let q = 0; q < 8; q++) {
       const [x, y, a] = [(i + .5) * c, (j + .5) * c, q * Math.PI / 4];
-      g.fillStyle = teinte(q * 45 + (i + j) % 2 * 22, q % 2 ? 1 : .7);
+      g.fillStyle = teinte(q * 45 + (i + j) % 2 * 22, q % 2 ? .9 : .55);
       g.beginPath(); g.moveTo(x, y);
       for (const b of [a, a + Math.PI / 4]) { const k = c / 2 / Math.max(Math.abs(Math.cos(b)), Math.abs(Math.sin(b))); g.lineTo(x + Math.cos(b) * k, y + Math.sin(b) * k); }
       g.fill();
     }
   },
-  'balles-etoiles'(g, hasard) { fond(g, 48, .45); semer(g, hasard, 96, (i) => (i % 2 ? ETOILE : BALLE), 78, 0); },
-  'balles-relief'(g, hasard) { fond(g, 48, .45); semer(g, hasard, 118, () => BALLE, 104, 0, true); },
-  /** De Pouvoirs Émergents à Offensive Vapeur : le symbole du type en quinconce. */
-  type(g, hasard, forme) { fond(g, 28, .55); semer(g, () => .5, 104, () => forme, 80, 62); },
-  /** Soleil et Lune : un grand symbole à gauche, des petits derrière. */
-  'grand-type'(g, hasard, forme) { fond(g, 28, .5); semer(g, () => .5, 62, () => forme, 42, 46); disque(g, L * .27, H * .69, L * .33, 28, .5); tracer(g, forme, L * .27, H * .69, L * .56, 74); },
-  /** Épée et Bouclier : des carreaux, un symbole dans chacun. */
-  tuiles(g, hasard, forme) {
-    const c = L / 8;
-    for (let j = 0; j * c < H; j++) for (let i = 0; i < 8; i++) {
-      const pair = (i + j) % 2;
-      g.fillStyle = teinte(pair ? 20 : 64, pair ? .55 : .8); g.fillRect(i * c, j * c, c - 2.5, c - 2.5);
-      tracer(g, forme, (i + .5) * c, (j + .5) * c, c * .7, pair ? 72 : 12);
+  'balles-etoiles'(g, hasard) { fond(g, 48, .28); parsemer(g, hasard, 210, 14, 40, (i) => (i % 2 ? ETOILE : BALLE)); },
+  'balles-relief'(g, hasard) { fond(g, 48, .2); semer(g, hasard, 66, () => BALLE, 54, 0, true); },
+  /** De Pouvoirs Émergents à Offensive Vapeur : des symboles du type de toutes les tailles, cernés, certains dans un halo. */
+  type(g, hasard, forme, lettre) {
+    fond(g, 28, .5);
+    const ronds = /[PCMD-]/.test(lettre);
+    for (const { x, y, r } of eparpiller(hasard, [[7, 104], [13, 70], [26, 44], [40, 27]], 5)) {
+      const a = 18 + hasard() * 60;
+      if (ronds) { disque(g, x, y, r, a, .4); disque(g, x, y, r * .93, a + 20, .6); disque(g, x, y, r * .74, a + 45, .47); }
+      tracer(g, forme, x, y, r * (ronds ? 1.06 : 1.9), a + 30, false, (ronds ? 0 : hasard() * 70 - 35), .33);
+    }
+    if (lettre === 'G') { g.lineWidth = 3.5; for (let k = 0; k < 16; k++) { g.strokeStyle = teinte(30 + hasard() * 40, .3); let [x, y, a] = [hasard() * L, hasard() * H, hasard() * 6.3]; g.beginPath(); g.moveTo(x, y); for (let i = 0; i < 46; i++) { a += (i < 22 ? .05 : .05 + (i - 22) * .018) * (k % 2 ? 1 : -1); x += Math.cos(a) * 9; y += Math.sin(a) * 9; g.lineTo(x, y); } g.stroke(); } }
+  },
+  /** Soleil et Lune : un immense symbole à gauche ; à droite, des rangées de petits, qui s'effacent vers lui. Le combat a des briques. */
+  'grand-type'(g, hasard, forme, lettre) {
+    fond(g, 28, .5);
+    const [cx, cy] = [L * .31, H * .69];
+    const pas = L * .098;
+    for (let j = -1; j * pas < H + pas; j++) for (let i = -1; i < 12; i++) {
+      const [x, y] = [(i + (j % 2 ? .5 : 0)) * pas, j * pas * .92];
+      const pres = Math.min(1, Math.max(0, (Math.hypot((x - cx) * 1.05, y - cy) - L * .26) / (L * .16)));
+      if (!pres) continue;
+      if (lettre === 'F') for (let b = 0; b < 4; b++) { if (hasard() < .25) continue; g.fillStyle = teinte(20 + hasard() * 50, .5 - .17 * pres * (.4 + hasard())); g.fillRect(x + (b % 2) * pas * .27 - pas / 2, y + (b >> 1) * pas * .46, pas * .2, pas * .36); } else tracer(g, forme, x, y, pas * .84, 62 + hasard() * 20, false, 0, .5 + .24 * pres);
+    }
+    tracer(g, forme, cx, cy, L * .64, 20, false, -8, .3); tracer(g, forme, cx, cy, L * .62, 74, false, -8, .56);
+  },
+  /** Épée et Bouclier : sept colonnes de chevrons, décalées une sur deux, un symbole foncé dans chacun. */
+  chevrons(g, hasard, forme) {
+    const [l, h, pointe] = [L * .125, H * .119, H * .024];
+    for (let i = -1; i < 9; i++) {
+      const x = L * .055 + i * l;
+      const colonne = hasard();
+      for (let j = -1; j < 10; j++) {
+        const y = j * h + (i % 2 ? .4 : 0) * h;
+        const ton = .36 + .34 * (colonne * .45 + hasard() * .55);
+        const a = 8 + hasard() * 64;
+        g.beginPath(); g.moveTo(x, y + pointe); g.lineTo(x + l / 2, y); g.lineTo(x + l, y + pointe); g.lineTo(x + l, y + h + pointe); g.lineTo(x + l / 2, y + h); g.lineTo(x, y + h + pointe); g.closePath();
+        g.fillStyle = teinte(a, ton); g.fill(); g.strokeStyle = teinte(a, .18); g.lineWidth = 2.6; g.stroke();
+        tracer(g, forme, x + l / 2, y + h * .57, l * .62, a + 12, false, 0, ton - .1 - hasard() * .16);
+      }
     }
   },
-  /** Écarlate et Violet : des galets serrés, avec le symbole en plusieurs tailles. */
-  'petites-tuiles'(g, hasard, forme) {
-    fond(g, 30, .25);
-    const c = L / 15;
-    const grand = (i, j) => (i % 5 === 1 || i % 5 === 2) && ((j + Math.floor(i / 5) * 2) % 5 < 2);
-    for (let j = 0; j * c < H; j++) for (let i = 0; i < 15; i++) {
-      if (grand(i, j)) continue;
-      g.fillStyle = teinte(18 + hasard() * 26, .5 + hasard() * .3);
-      g.beginPath(); g.roundRect(i * c + 1.5, j * c + 1.5, c - 3, c - 3, c * .3); g.fill();
-      if (hasard() < .45) tracer(g, forme, (i + .5) * c, (j + .5) * c, c * .7, 78);
+  /** Écarlate et Violet : un dallage de galets irréguliers, le symbole gravé dans les plus grands, et un médaillon denté à droite du texte. */
+  paves(g, hasard, forme) {
+    fond(g, 30, .36);
+    const [mx, my, mr] = [L * .7, H * .675, L * .165];
+    const graines = [{ x: mx, y: my, r: mr * 1.2, vide: true }, ...eparpiller(hasard, [[13, 62], [34, 40], [120, 24], [90, 17]], -4, [{ x: mx, y: my, r: mr * 1.2 }])];
+    for (const p of graines) {
+      if (p.vide) continue;
+      const galet = cellule(p, graines);
+      if (galet.length < 3) continue;
+      const a = 12 + hasard() * 50;
+      g.fillStyle = teinte(a, hasard() < .16 ? .43 : .54 + hasard() * .1); arrondir(g, galet, p, 3.4); g.fill();
+      if (p.r > 30) tracer(g, forme, p.x, p.y, p.r * 1.5, a + 16, false, hasard() * 60 - 30, .4);
     }
-    for (let j = 0; j * c < H; j++) for (let i = 1; i < 15; i += 5) if (grand(i, j) && !(j && grand(i, j - 1))) { disque(g, (i + 1) * c, (j + 1) * c, c * .96, 66, .75); tracer(g, forme, (i + 1) * c, (j + 1) * c, c * 1.4, 12); }
+    // Le médaillon : seize dents, un anneau, dix rayons et le symbole au centre.
+    const anneau = (r, a, ton) => disque(g, mx, my, r, a, ton);
+    g.fillStyle = teinte(40, .6); g.beginPath();
+    for (let i = 0; i < 32; i++) { const a = i / 32 * 2 * Math.PI; const r = i % 2 ? mr * 1.02 : mr * 1.2; g.lineTo(mx + Math.cos(a) * r, my + Math.sin(a) * r); }
+    g.closePath(); g.fill(); g.strokeStyle = teinte(40, .36); g.lineWidth = 3; g.stroke();
+    anneau(mr * .99, 52, .58); anneau(mr * .9, 24, .43);
+    for (let i = 0; i < 10; i++) {
+      const a = i / 10 * 2 * Math.PI + .16;
+      g.fillStyle = teinte(18 + i * 7, .56); g.beginPath(); g.arc(mx, my, mr * .86, a + .1, a + .53); g.arc(mx, my, mr * .47, a + .5, a + .14, true); g.closePath(); g.fill();
+      tracer(g, forme, mx + Math.cos(a + .314) * mr * .67, my + Math.sin(a + .314) * mr * .67, mr * .24, 60, false, 0, .46);
+    }
+    anneau(mr * .44, 30, .38); anneau(mr * .38, 56, .6); tracer(g, forme, mx, my, mr * .5, 20, false, 0, .42);
   },
+  /** Héros Transcendants : un grand rond clair, le symbole du type en creux. */
+  rond(g, hasard, forme) { fond(g, 28, .46); disque(g, L / 2, H * .68, L * .222, 52, .74); tracer(g, forme, L / 2, H * .68, L * .35, 24, false, 10, .46); },
   // Les fonds holographiques, une époque après l'autre.
   etoiles(g, hasard) { fond(g, 40, .3); for (let i = 0; i < 420; i++) { const [x, y, r] = [hasard() * L, hasard() * H, 3 + hasard() ** 3 * 20]; tracer(g, FORMES.Y, x, y, r * 2, hasard() * 180); } },
   cosmos(g, hasard) { fond(g, 40, .32); for (let i = 0; i < 520; i++) disque(g, hasard() * L, hasard() * H, 1.5 + hasard() ** 4 * 30, hasard() * 180, .5 + hasard() * .5); },
@@ -100,10 +147,51 @@ const MOTIFS = {
 };
 const fond = (g, angle, force) => { g.fillStyle = teinte(angle, force); g.fillRect(0, 0, L, H); };
 const disque = (g, x, y, r, angle, force) => { g.fillStyle = teinte(angle, force); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
-function tracer(g, forme, x, y, taille, angle, relief) {
-  g.save(); g.translate(x - taille / 2, y - taille / 2); g.scale(taille / 100, taille / 100);
-  if (relief) { const d = g.createRadialGradient(36, 32, 4, 50, 50, 48); d.addColorStop(0, teinte(angle + 60)); d.addColorStop(.5, teinte(angle + 20)); d.addColorStop(1, teinte(angle - 30, .8)); g.fillStyle = d; } else g.fillStyle = teinte(angle);
+function tracer(g, forme, x, y, taille, angle, relief, tourne = 0, ton = 1) {
+  g.save(); g.translate(x, y); g.rotate(tourne * Math.PI / 180); g.translate(-taille / 2, -taille / 2); g.scale(taille / 100, taille / 100);
+  if (relief) { const d = g.createRadialGradient(36, 32, 4, 50, 50, 48); d.addColorStop(0, teinte(angle + 60)); d.addColorStop(.5, teinte(angle + 20)); d.addColorStop(1, teinte(angle - 30, .8)); g.fillStyle = d; } else g.fillStyle = teinte(angle, ton);
   g.fill(new Path2D(forme), 'evenodd'); g.restore();
+}
+/** De petites formes au hasard, chacune avec son propre éclat. */
+function parsemer(g, hasard, n, mini, maxi, forme) { for (let i = 0; i < n; i++) tracer(g, forme(i), hasard() * L, hasard() * H, mini + hasard() ** 2 * (maxi - mini), hasard() * 180, false, hasard() * 60 - 30, .6 + hasard() * .4); }
+/** Des ronds qui ne se touchent pas, les plus grands d'abord : `tailles` = [[combien, rayon], …], `jeu` : l'espace entre eux, négatif s'ils se serrent. */
+function eparpiller(hasard, tailles, jeu, deja = []) {
+  const ici = [...deja];
+  for (const [n, rayon] of tailles) for (let k = 0, essai = 0; k < n && essai < n * 14; essai++) {
+    const p = { x: hasard() * L, y: hasard() * H, r: rayon * (.82 + hasard() * .36) };
+    if (ici.every((q) => Math.hypot(p.x - q.x, p.y - q.y) > p.r + q.r + jeu)) { ici.push(p); k++; }
+  }
+  return ici.slice(deja.length);
+}
+/** La part du sol d'un galet, face à ses voisins : chacun repousse l'autre selon sa taille. */
+function cellule(p, tous) {
+  let forme = [[-9, -9], [L + 9, -9], [L + 9, H + 9], [-9, H + 9]];
+  for (const q of tous) {
+    const [dx, dy] = [q.x - p.x, q.y - p.y];
+    const d = Math.hypot(dx, dy);
+    if (q === p || d > 330) continue;
+    const limite = (d * d + p.r * p.r - q.r * q.r) / (2 * d);
+    const loin = ([x, y]) => ((x - p.x) * dx + (y - p.y) * dy) / d - limite;
+    const suite = [];
+    forme.forEach((a, i) => {
+      const b = forme[(i + 1) % forme.length];
+      const [u, v] = [loin(a), loin(b)];
+      if (u <= 0) suite.push(a);
+      if (u * v < 0) { const t = u / (u - v); suite.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+    });
+    forme = suite;
+    if (forme.length < 3) return [];
+  }
+  return forme;
+}
+/** Le contour d'un galet, rentré de `joint` et poli : on passe au milieu de chaque côté, et on tourne aux sommets. */
+function arrondir(g, forme, p, joint) {
+  const [cx, cy] = [0, 1].map((k) => forme.reduce((n, a) => n + a[k], 0) / forme.length);
+  const f = forme.map(([x, y]) => { const d = Math.hypot(x - cx, y - cy) || 1; const k = Math.max(0, 1 - joint * 1.3 / d); return [cx + (x - cx) * k, cy + (y - cy) * k]; });
+  const vers = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  g.beginPath();
+  f.forEach((b, i) => { const [a, c] = [f[(i + f.length - 1) % f.length], f[(i + 1) % f.length]]; const [u, v] = [vers(b, a, .32), vers(b, c, .32)]; if (i) g.lineTo(...u); else g.moveTo(...u); g.quadraticCurveTo(...b, ...v); });
+  g.closePath();
 }
 /** Des formes en quinconce, tous les `pas`. */
 function semer(g, hasard, pas, forme, taille, angle, relief) {
@@ -139,6 +227,10 @@ float hauteur(vec2 q) {
     float y = m.y + m.x * .36 + sin(m.x / 31. + bruit(m / 120.) * 5.) * 6.5 + sin(m.x / 83. + m.y / 140.) * 11.;
     return .5 + .5 * sin(y * 6.2832 / pas);
   }
+  if (genre == 3) { // une réimpression : une trame très fine, en biais
+    float y = m.x * .55 + m.y + sin(m.x / 37. + bruit(m / 90.) * 4.) * 4.;
+    return .5 + .5 * sin(y * 6.2832 / pas) * (.6 + .4 * sin((m.x - m.y * .55) * 6.2832 / (pas * 2.6)));
+  }
   vec2 c = (q - vec2(.5, .36)) * vec2(1., 1.39); // l'or : des rayons fins, croisés d'anneaux
   float a = atan(c.y, c.x), r = length(c);
   return .5 + .25 * sin(a * 150. + bruit(m / 60.) * 3.) * smoothstep(.02, .16, r) + .25 * sin(r * 430. + sin(a * 9.) * 2.);
@@ -149,12 +241,18 @@ void main() {
   vec2 d = genre == 0 ? texture(champ, uv).rg : vec2(bruit(uv * vec2(3., 4.)), 0.);
   sortie = vec4(clamp(g * .9, -1., 1.) * .5 + .5, genre == 0 ? .5 + .5 * sin(atan(d.y - .5, d.x - .5)) : d.x, hauteur(uv));
 }`;
-/** La lumière. \`penche\` : comment on tient la carte ; \`genre\` : 0 alternative, 1 full art, 2 or, 3 film lisse, 4 film à motif. */
-const LUMIERE = `${ENTETE} uniform sampler2D carte, relief; uniform vec2 penche, decale; uniform vec4 fenetre; uniform int genre, dedans; uniform float force; uniform int voile;
+/** La lumière. `penche` : comment on tient la carte ; `genre` : 0 alternative, 1 full art, 2 or, 3 film lisse, 4 film à motif, 5 reverse, 6 réimpression. `irise` : la part d'arc-en-ciel du film ; `contraste` : celui de son motif. */
+const LUMIERE = `${ENTETE} uniform sampler2D carte, relief; uniform vec2 penche, decale; uniform vec4 fenetre, corps; uniform vec2 rayon; uniform int genre, dedans; uniform float force, irise, contraste; uniform int voile;
 vec3 arc(float t) { return .5 + .5 * cos(6.2832 * (t + vec3(0., .33, .67))); }
 float bande(float x, float l) { return exp(-x * x / (l * l)); }
+/** Dans un cadre, aux coins arrondis : « coin » = [rayon à gauche, rayon à droite]. */
+float cadre(vec2 p, vec4 f, vec2 coin) {
+  vec2 e = vec2(1., 1.376), milieu = (f.xy + f.zw) * .5 * e, demi = (f.zw - f.xy) * .5 * e, v = p * e - milieu;
+  float r = v.x < 0. ? coin.x : coin.y; vec2 d = abs(v) - demi + r;
+  return 1. - smoothstep(-.0035, .0035, min(max(d.x, d.y), 0.) + length(max(d, 0.)) - r);
+}
 void main() {
-  vec3 encre = voile == 1 ? vec3(.62) : texture(carte, clamp((uv - .5) * .992 + .5 - decale, .002, .998)).rgb;
+  vec3 encre = voile == 1 ? vec3(genre >= 5 ? 1. : .62) : texture(carte, clamp((uv - .5) * .992 + .5 - decale, .002, .998)).rgb;
   vec4 r = texture(relief, uv);
   vec2 q = (uv - .5) * vec2(1., 1.39);
   float gris = dot(encre, vec3(.3, .59, .11));
@@ -167,18 +265,35 @@ void main() {
     vec2 l = normalize(lampe - q + .0001);
     float face = dot(n, l);
     float trait = genre == 1 ? bande(dot(q, normalize(vec2(.45, 1.))) - dot(lampe, normalize(vec2(.45, 1.))) * .8, .2) + .55 * bande(dot(q, normalize(vec2(.45, 1.))) - dot(lampe, normalize(vec2(.45, 1.))) * .8 - .62, .16) : halo;
-    c *= 1. + face * (genre == 1 ? .24 : .36) - .05;
+    c *= 1. + (face * (genre == 1 ? .2 : .3) - .03) * force;
     float teint = genre == 1 ? q.x * .55 + q.y * .9 + n.y * .1 + penche.x * 1.3 + penche.y : r.b * .55 + dot(n, vec2(.16, .22)) + length(q - lampe) * .8 + penche.x * .5;
     vec3 film = genre == 2 ? mix(vec3(1., .8, .36), vec3(1., .96, .8), r.a) : genre == 1 ? mix(vec3(1.), arc(teint), .68) : mix(vec3(1.), arc(teint), .62);
     float eclat = pow(clamp(face * .5 + .5, 0., 1.), genre == 1 ? 2.2 : 3.) * 1.25;
-    c += film * eclat * (.1 + trait * 1.05) * (.2 + .8 * gris) * .74 * force;
+    c += film * eclat * (.05 + trait * 1.05) * (.2 + .8 * gris) * .74 * force;
     c += film * pow(max(face, 0.), 3.) * trait * .42 * force;
+  } else if (genre >= 5) {
+    // Une reverse ou une réimpression : la carte est imprimée sur du métal. La lumière traverse l'encre, rebondit, et en garde la couleur ; un texte noir reste noir.
+    float ou = genre == 6 ? 1. : cadre(uv, corps, vec2(.012)) * (1. - cadre(uv, fenetre, rayon));
+    vec2 d = r.rg * 2. - 1.; float a = atan(d.y, d.x) * .5, ecart, pente = 0.;
+    if (genre == 6) { vec2 n = d; pente = dot(n, normalize(lampe - q + .0001)); ecart = dot(q - lampe, vec2(.62, .78)); }
+    else ecart = dot(vec2(cos(a), sin(a)), (q - lampe) * vec2(1., .8));
+    float grain = alea(floor(uv * T * 1.15)), fin = bruit(uv * T / 2.3);
+    float lueur = bande(ecart, .24) + .55 * bande(abs(ecart) - .66, .2);
+    // Les arcs-en-ciel du film : des raies étroites, en biais, qui filent quand on l'incline.
+    float biais = dot(q, vec2(.8, .6)) * 2.1 + (penche.x + penche.y * .7) * 1.7 + a * .1;
+    float raies = pow(.5 + .5 * sin(biais * 9.4 + sin(biais * 3.7) * 1.6), 5.);
+    vec3 couleurs = arc(biais * 1.55 + q.y * .5);
+    float ton = (r.b - .5) * 2. * (genre == 6 ? 0. : 1.);
+    float k = (.7 + lueur * .62 * (.78 + .44 * grain) + pente * .16) * (1. + ton * contraste) * (.93 + .14 * fin);
+    vec3 metal = encre * (k < 1. ? k : 1. + .38 * (1. - exp((1. - k) * 1.6))); // un éclat trop fort mangerait le texte
+    metal *= mix(vec3(1.), .55 + .95 * couleurs, irise * (.35 + .65 * max(raies, lueur * .5)));
+    metal += (mix(vec3(1.), couleurs, min(irise * 2., .85)) * irise * raies * (.45 + lueur) * .5 + lueur * .085 * (.7 + .6 * grain)) * (.1 + .9 * gris) * (1. + ton * contraste * 1.5);
+    if (voile == 1) metal *= .9; // posée en produit sur l'image : elle fonce, elle teinte, et le texte reste noir
+    c = mix(c, metal, ou * force);
+    if (genre == 6 && dedans == 3) { float or = 1. - cadre(uv, vec4(.043, .031, .957, .969), vec2(.01)); c = mix(c, c * .82 + vec3(1., .8, .3) * (lueur * .55 + raies * .18) * (.8 + .4 * grain), or); }
   } else {
     // Un film : il ne renvoie la lumière que dans le sens où il est orienté.
-    vec2 b = smoothstep(fenetre.xy - .004, fenetre.xy + .004, uv) * (1. - smoothstep(fenetre.zw - .004, fenetre.zw + .004, uv));
-    float image = b.x * b.y;
-    vec2 m = smoothstep(vec2(.03, .022), vec2(.036, .026), uv) * (1. - smoothstep(vec2(.964, .974), vec2(.97, .978), uv));
-    float ou = dedans == 1 ? image : dedans == 2 ? m.x * m.y * (1. - image) : 1.;
+    float ou = dedans == 1 ? cadre(uv, fenetre, rayon) : 1.;
     vec2 d = r.rg * 2. - 1.; float a = atan(d.y, d.x) * .5;
     vec2 sens = vec2(cos(a), sin(a));
     float ecart = dot(sens, (q - lampe) * vec2(1., .8)) + .1 * sin(a * 2.);
@@ -187,10 +302,9 @@ void main() {
     float f = ou * r.b * force;
     c = mix(c, c * .86 + .03, f * .8);
     c += film * allume * f * (.12 + .88 * pow(gris, .8)) * .72;
-    if (dedans == 2) c += film * allume * f * .07; // le film se devine même sous l'encre sombre
   }
   c += vec3(1., .98, .94) * (pow(halo, 5.) * .1 + .025 * halo); // le vernis
-  sortie = vec4(voile == 1 ? max(c - encre, 0.) * .55 : c, 1.);
+  sortie = vec4(voile == 1 && genre < 5 ? max(c - encre, 0.) * .55 : c, 1.);
 }`;
 
 /** Une carte imprimée en largeur est redressée, comme à l'écran. */
@@ -250,6 +364,32 @@ function doree(pixels, l, h) {
   return or / tout > .6;
 }
 
+/**
+ * Le décor derrière le Pokémon, en 92 × 128 points : 1 sur le fond, 0 sur lui. Un film dans l'illustration ne brille que là.
+ * `envers` : l'inverse, pour un film posé sur le Pokémon lui-même. On part des bords de la fenêtre et on avance : chaque trait franchi éloigne. Ce qui reste loin, c'est le Pokémon.
+ */
+export function fondDe(pixels, l, h, [x0, y0, x1, y1], envers = false) {
+  const [a, b, c, d] = [Math.ceil(x0 * l), Math.ceil(y0 * h), Math.floor(x1 * l) - 1, Math.floor(y1 * h) - 1];
+  const loin = new Float32Array(l * h).fill(Infinity);
+  const seaux = Array.from({ length: 400 }, () => []); // une file à godets : plus simple qu'un tas, et aussi vite
+  const poser = (i, v) => { if (v < loin[i]) { loin[i] = v; seaux[Math.min(399, Math.floor(v * 40))].push(i); } };
+  for (let x = a; x <= c; x++) poser(b * l + x, 0);
+  for (let y = b; y <= b + (d - b) * .6; y++) { poser(y * l + a, 0); poser(y * l + c, 0); }
+  for (const seau of seaux) for (let k = 0; k < seau.length; k++) {
+    const i = seau[k]; const [x, y] = [i % l, Math.floor(i / l)];
+    for (const [u, v] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+      if (u < a || u > c || v < b || v > d) continue;
+      const j = v * l + u;
+      const ecart = (Math.abs(pixels[i * 4] - pixels[j * 4]) + Math.abs(pixels[i * 4 + 1] - pixels[j * 4 + 1]) + Math.abs(pixels[i * 4 + 2] - pixels[j * 4 + 2])) / 765;
+      poser(j, loin[i] + .012 + Math.max(0, ecart - .025) * 2.4);
+    }
+  }
+  // Le seuil se règle sur chaque image : le fond, c'est à peu près la moitié la plus proche des bords.
+  const tous = []; for (let y = b; y <= d; y++) for (let x = a; x <= c; x++) tous.push(loin[y * l + x]);
+  const seuil = tous.sort((m, n) => m - n)[Math.floor(tous.length * .55)] || 1;
+  return Uint8ClampedArray.from({ length: l * h * 4 }, (_, j) => { const k = j & 3; if (k < 2 || k === 3) return 255; const v = Math.max(0, Math.min(1, 2.1 - loin[j >> 2] / seuil * 1.4)); return 255 * (.04 + .96 * (envers ? 1 - v : v)); });
+}
+
 let moteur; // un seul pour toutes les cartes : un navigateur n'en accorde que quelques-uns
 function allumer() {
   const toile = document.createElement('canvas');
@@ -293,38 +433,45 @@ function allumer() {
     const { data } = g.getImageData(0, 0, 92, 128);
     if (f.secrete && doree(data, 92, 128)) f = { genre: 'or' };
     const carte = image ? texture(0, 0, image, true) : texture(1, 1);
-    const moderne = /^(sv|me|30th|swsh|cel|sm|det)/.test(c.setId ?? '');
-    const fenetre = f.genre === 'reverse' && !f.type && !f.dedans ? [.08, .155, .92, .5] : moderne ? [.075, .1, .925, .478] : [.095, .115, .905, .505];
+    const fenetre = fenetreDe(c) ?? [2, 2, 3, 3]; // une énergie de base n'en a pas : hors de la carte
+    const rayon = /^ecard/.test(c.setId) && fenetre[1] > .1 ? [.15, .02] : [.004, .004]; // les cartes de l'e-Reader ont une fenêtre ronde à gauche
     const jeter = [carte];
     let relief;
-    const genre = { alt: 0, full: 1, or: 2, ar: 3, brillante: f.motif ? 4 : 3, holo: 4, reverse: 4 }[f.genre] ?? 5;
-    if (genre <= 2) {
+    const genre = { alt: 0, full: 1, or: 2, ar: 3, brillante: f.motif ? 4 : 3, holo: 4, reverse: f.dedans ? 4 : 5, reimpression: 6 }[f.genre] ?? 3;
+    if (genre <= 2 || genre === 6) {
       relief = texture(L, H, null, true);
       if (genre === 0) {
         const champ = texture(92, 128, orienter(data, 92, 128, hasard));
         let [a, b] = [texture(L, H), texture(L, H)];
         vers(a); dessiner(semence, [], []);
-        for (let k = 0; k < 8; k++) for (const travers of [1, 0]) { vers(b); dessiner(passage, [['avant', a], ['champ', champ]], [['pas', 8.2], ['travers', travers, true]]); [a, b] = [b, a]; }
-        vers(relief); dessiner(pente, [['avant', a], ['champ', champ]], [['genre', 0, true], ['pas', 8.2]]);
+        for (let k = 0; k < 8; k++) for (const travers of [1, 0]) { vers(b); dessiner(passage, [['avant', a], ['champ', champ]], [['pas', PAS], ['travers', travers, true]]); [a, b] = [b, a]; }
+        vers(relief); dessiner(pente, [['avant', a], ['champ', champ]], [['genre', 0, true], ['pas', PAS]]);
         vers(null);
         for (const t of [a, b, champ]) gl.deleteTexture(t);
-      } else { vers(relief); dessiner(pente, [['avant', carte], ['champ', carte]], [['genre', genre, true], ['pas', 8.8]]); vers(null); }
+      } else { vers(relief); dessiner(pente, [['avant', carte], ['champ', carte]], [['genre', genre === 6 ? 3 : genre, true], ['pas', genre === 6 ? 6.2 : 7.4]]); vers(null); }
       gl.bindTexture(gl.TEXTURE_2D, relief); gl.generateMipmap(gl.TEXTURE_2D);
     } else {
       const film = document.createElement('canvas'); [film.width, film.height] = [L, H];
       const dessin = film.getContext('2d');
-      (MOTIFS[f.motif] ?? MOTIFS.uni)(dessin, hasard, f.type ? FORMES[f.type] : f.energie ? ETOILE : BALLE);
+      (MOTIFS[f.motif] ?? MOTIFS.uni)(dessin, hasard, f.type ? FORMES[f.type] : f.energie ? ETOILE : BALLE, f.type ?? '-');
+      if (f.dedans && image) { // le film passe derrière le Pokémon
+        const fondu = document.createElement('canvas'); [fondu.width, fondu.height] = [92, 128];
+        fondu.getContext('2d').putImageData(new ImageData(fondDe(data, 92, 128, fenetre, f.coeur), 92, 128), 0, 0);
+        dessin.globalCompositeOperation = 'multiply'; dessin.imageSmoothingQuality = 'high'; dessin.drawImage(fondu, 0, 0, L, H);
+      }
       relief = texture(0, 0, film, true);
     }
     jeter.push(relief);
-    const dedans = f.genre === 'holo' ? 1 : f.genre === 'reverse' ? (f.dedans ? 1 : 2) : 0;
-    const force = { alt: 1, full: 1, or: 1, ar: .55, brillante: .5, holo: .85, reverse: f.motif === 'uni' ? .95 : 1.15 }[f.genre] ?? 0;
-    return { f, voile: !image, jeter: () => jeter.forEach((t) => gl.deleteTexture(t)),
+    const dedans = f.dedans ? 1 : f.doree ? 3 : 0;
+    const force = { alt: .5, full: .6, or: .8, ar: .5, brillante: .5, holo: .9, reverse: 1, reimpression: 1 }[f.genre] ?? 0;
+    const corps = f.bord ? [-1, -1, 2, 2] : [.037, .027, .963, .973];
+    const [irise, contraste] = [f.genre === 'reimpression' ? .3 : f.irise ?? .05, f.motif === 'feux' ? .62 : .8];
+    return { f, voile: image ? '' : genre >= 5 ? ' s-voile s-encre' : ' s-voile', jeter: () => jeter.forEach((t) => gl.deleteTexture(t)),
       rendre(vue, penche, decale) {
         const { width: l, height: h } = vue.canvas;
         if (toile.width < l || toile.height < h) { toile.width = Math.max(toile.width, l); toile.height = Math.max(toile.height, h); }
         gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, toile.height - h, l, h);
-        dessiner(lumiere, [['carte', carte], ['relief', relief]], [['penche', penche], ['decale', decale], ['fenetre', fenetre], ['genre', Math.min(genre, 4), true], ['dedans', dedans, true], ['force', force], ['voile', image ? 0 : 1, true]], -1);
+        dessiner(lumiere, [['carte', carte], ['relief', relief]], [['penche', penche], ['decale', decale], ['fenetre', fenetre], ['corps', corps], ['rayon', rayon], ['irise', irise], ['contraste', contraste], ['genre', genre, true], ['dedans', dedans, true], ['force', force], ['voile', image ? 0 : 1, true]], -1);
         vue.drawImage(toile, 0, 0, l, h, 0, 0, l, h);
       } };
   }
@@ -367,7 +514,7 @@ export function poserMatiere(boite, c, { kind = '', url, decale = [0, 0], prete 
     const m = await promesse;
     if (ferme) return;
     const canvas = document.createElement('canvas');
-    canvas.className = `s-matiere${m.voile ? ' s-voile' : ''}`; canvas.setAttribute('aria-hidden', 'true');
+    canvas.className = `s-matiere${m.voile}`; canvas.setAttribute('aria-hidden', 'true');
     boite.append(canvas);
     const mesurer = () => { const l = Math.round(Math.min(L * 1.35, (boite.offsetWidth || 240) * Math.min(3, devicePixelRatio || 1))); if (canvas.width !== l) { canvas.width = l; canvas.height = Math.round(l * 1.3755); demander(); } };
     mesurer();
