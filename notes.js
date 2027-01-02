@@ -38,7 +38,7 @@ export function hasardDe(graine) {
 export const CRITERES = ['centrage', 'coins', 'bords', 'surface'];
 /**
  * La note finale d'après les quatre sous-notes [centrage, coins, bords, surface]. Ce n'est pas une moyenne : elle part de la plus basse, et monte d'un cran si un seul critère est à ce niveau.
- * Règles de PCA, CCC et Collect Aura relevées en décembre 2026 (kolektcg.com et graalia.app). PSA ne publie pas de sous-notes : les siennes restent cachées.
+ * Règles de PCA, CCC et Collect Aura relevées en décembre 2026 (kolektcg.com et graalia.app). PSA ne publie pas de sous-notes : les siennes restent cachées, et son 10 ne pardonne qu'un centrage un peu court, jamais un coin ou un bord blanchi.
  */
 export function noteFinale(societe, sous) {
   const echelle = ECHELLES[societe];
@@ -46,7 +46,7 @@ export function noteFinale(societe, sous) {
   const dix = sous.filter((n) => n === 10).length;
   const bas = Math.min(...sous);
   if (dix === 4) return prefixe + (SOMMETS[societe] ?? '10');
-  if (societe === 'PSA' ? dix === 3 && bas === 9 : (dix === 3 && (bas === 9.5 || (sous[0] === 9 && societe !== 'Collect Aura'))) || (dix === 2 && societe !== 'PCA' && sous.filter((n) => n === 9.5).length === 2)) return `${prefixe}10${societe === 'CCC' && dix === 3 && bas === 9.5 ? ' Gold' : ''}`;
+  if (societe === 'PSA' ? dix === 3 && sous[0] === 9 : (dix === 3 && (bas === 9.5 || (sous[0] === 9 && societe !== 'Collect Aura'))) || (dix === 2 && societe !== 'PCA' && sous.filter((n) => n === 9.5).length === 2)) return `${prefixe}10${societe === 'CCC' && dix === 3 && bas === 9.5 ? ' Gold' : ''}`;
   const seul = sous.filter((n) => n === bas).length === 1;
   return prefixe + (seul ? Math.min(societe === 'PSA' ? 9 : 9.5, echelle[echelle.indexOf(bas) + 1]) : bas);
 }
@@ -92,8 +92,8 @@ export function endroit({ critere, x, y }) {
  * L'examen d'une carte notée : `sous`, ses sous-notes ; `centre`, son centrage [% à gauche, % en haut] ; `defauts` : [{ critere, type, face, x, y, angle, taille, gravite, graine }], x et y de 0 à 1 depuis le coin en haut à gauche.
  * `copie` distingue deux exemplaires de la même carte avec la même note.
  */
-export function examenDe({ id, kind = '', grade, copie = 0, graine }) {
-  if (graine) return etatDe(graine, grade);
+export function examenDe({ id, kind = '', grade, copie = 0, graine, fin }) {
+  if (graine) return etatDe(graine, grade, fin);
   const hasard = hasardDe(`${id}|${kind}|${grade}|${copie}`);
   const sous = sousNotes(grade, hasard);
   const entre = (a, b) => a + (b - a) * hasard();
@@ -122,9 +122,10 @@ export function examenDe({ id, kind = '', grade, copie = 0, graine }) {
 
 /**
  * L'état d'une carte dont on connaît la `graine` : ses défauts sont les mêmes avant l'envoi et pendant l'examen, chez n'importe quelle société. Seule leur gravité suit la note.
- * Ses points faibles, l'endroit de chaque défaut et le côté du décentrage ne dépendent que de la graine.
+ * Ses points faibles, l'endroit de chaque défaut et le côté du décentrage ne dépendent que de la graine. `fin` : de 0, la plus belle des cartes qui auraient cette note chez PSA, à 1, la plus marquée.
  */
-function etatDe(graine, grade) {
+function etatDe(graine, grade, fin = .5) {
+  const ampleur = lireNote(grade).valeur >= 9 ? .72 + .5 * fin : .95 + .3 * fin;
   const de = (quoi) => hasardDe(`${graine}|${quoi}`);
   const tirees = sousNotes(grade, de('sous'));
   const fragiles = CRITERES.map((c, i) => [de(c)(), i]).sort(([a], [b]) => a - b).map(([, i]) => i); // du plus abîmé au plus sain
@@ -144,7 +145,7 @@ function etatDe(graine, grade) {
     const face = h() < (critere === 'surface' ? .78 : .5) ? 'recto' : 'verso';
     const [x, y] = critere === 'coins' ? [cote(), cote()] : critere === 'surface' ? [entre(.2, .8), entre(.16, .84)] : h() < .6 ? [cote(), entre(.2, .8)] : [entre(.22, .78), cote()];
     const types = TYPES[critere][gravite];
-    return { critere, type: types[Math.floor(h() * types.length)], face, x, y, angle: Math.round(entre(-70, 70)), taille: entre(.8, 1.2), gravite, graine: Math.floor(h() * 1e9) };
+    return { critere, type: types[Math.floor(h() * types.length)], face, x, y, angle: Math.round(entre(-70, 70)), taille: ampleur * entre(.94, 1.06), gravite, graine: Math.floor(h() * 1e9) };
   })).filter((d, i, l) => !l.slice(0, i).some((x) => x.critere === d.critere && x.face === d.face && Math.hypot(x.x - d.x, x.y - d.y) < .06)); // jamais deux fois au même endroit
   return { sous, centre, defauts };
 }
@@ -152,5 +153,11 @@ function etatDe(graine, grade) {
 /** Ce qu'on voit d'une carte à l'œil nu, en la tournant dans la lumière : les petits défauts échappent, la loupe du gradeur ne les manquera pas. */
 export function aLOeil({ centre, defauts }) {
   const ecart = Math.max(...centre.map((n) => Math.abs(n - 50)));
-  return { defauts: defauts.filter((d) => d.gravite > 1), decentree: ecart >= 12 ? (Math.abs(centre[0] - 50) === ecart ? (centre[0] > 50 ? 'vers la droite' : 'vers la gauche') : centre[1] > 50 ? 'vers le bas' : 'vers le haut') : null };
+  return { defauts: defauts.filter((d) => d.gravite > 2 || (d.gravite > 1 && d.taille >= .88)), decentree: ecart >= 12 ? (Math.abs(centre[0] - 50) === ecart ? (centre[0] > 50 ? 'vers la droite' : 'vers la gauche') : centre[1] > 50 ? 'vers le bas' : 'vers le haut') : null };
+}
+
+/** Combien une carte paraît abîmée, de 0 (rien à l'œil nu) à 4 (un gros défaut, comme un pli). */
+export function usure(etat) {
+  const { defauts, decentree } = aLOeil(etat);
+  return defauts.some((d) => d.gravite > 2) ? 4 : Math.min(3, defauts.length + (decentree ? 1 : 0));
 }

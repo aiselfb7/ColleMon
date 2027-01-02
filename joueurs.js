@@ -38,7 +38,7 @@ export function lireFiche(doc) {
 }
 
 /** Mes cartes, comme la fiche les garde : « numéro|genre|note|valeur ». */
-export const enTextes = (cards) => cards.map((c) => [c.id, c.kind, c.grade, c.value].join('|'));
+export const enTextes = (cards) => cards.map((c) => [c.id, c.kind === 'swirl' ? '' : c.kind, /* le règlement de la base ne connaît pas les swirls */ c.grade, c.value].join('|'));
 
 /** Ce que répond Firebase, dit simplement. */
 export function expliquer(e) {

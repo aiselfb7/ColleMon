@@ -146,7 +146,7 @@ export function creerMarche({ h, api, choix, image, enBoitier, objetDe, annoncer
   }
   /** Dans la fenêtre d'une de mes cartes : la proposer aux autres joueurs. */
   function volet(c, apres) {
-    if (c.unique) return null;
+    if (c.unique || c.kind === 'swirl') return null; // le règlement de la base en ligne ne connaît pas les swirls
     const zone = h('div', { class: 's-proposer' });
     const ouvrir = h('button', { type: 'button', class: 'bouton', onclick: () => {
       if (!joueurs.marque()) { location.hash = lien('marche'); return; }

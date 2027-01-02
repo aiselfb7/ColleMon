@@ -124,8 +124,8 @@ const holoDe = (setId) => (/^base[123]$/.test(setId) ? 'etoiles' : /^(base|neo|g
 
 /**
  * La finition d'une carte : { genre, motif, dedans, … }. `genre` :
- * « alt », des sillons serrés qui suivent le dessin, comme une empreinte ; « full », de petites vagues gravées sur toute la carte ; « or », gravée et dorée ;
- * « reimpression », toute la carte brille sous une trame très fine, et sa bordure est dorée ; « ar », brillante et lisse ; « holo », seul le fond de l'illustration brille ; « brillante », toute la carte, sans relief ; « reverse » ; « mate ».
+ * « alt », des sillons serrés qui suivent le dessin, comme une empreinte ; « full », de petites vagues gravées sur toute la carte ; « or », un doré satiné, gravé comme une alternative mais bien plus finement ;
+ * « reimpression », gravée comme une alternative, avec de larges arcs-en-ciel, et sa bordure est dorée ; « ar », brillante et lisse ; « holo », seul le fond de l'illustration brille ; « brillante », toute la carte, sans relief ; « reverse » ; « mate ».
  */
 export function finition(c, kind = '') {
   if (kind === 'reverse') return { genre: 'reverse', type: typeDe(c), energie: /^Énergie/.test(c.name), ...reverseDe(c.setId) };
@@ -133,6 +133,10 @@ export function finition(c, kind = '') {
   const n = Number(c.number);
   const r = c.rarity ?? '';
   if (ALT[c.setId]?.includes(n) || ['Illustration spéciale rare', 'RGB Rare', 'Futuristic Rare', 'Mega Attack Rare'].includes(r)) return { genre: 'alt' };
+  // Le Bloc EX a deux exceptions, Espèces Delta et Île des Dragons : un film lisse autour de l'illustration et sur le Pokémon, pas derrière lui.
+  if (r === 'Rare Holo' && (c.setId === 'ex15' ? !/ ex\b/.test(c.name) : c.setId === 'ex11' && !/ ex\b|☆/.test(c.name))) return { genre: 'holo', motif: 'glace', autour: true };
+  if (r === 'Rare Holo' && /^ex/.test(c.setId) && sorteDe(c) === 'base') return { genre: 'brillante', motif: 'cosmos' };
+  if (/^(ex|dp|pl|hgss|col)\d/.test(c.setId) && (/ ex( δ)?$/.test(c.name) || r === 'Rare Prime' || r === 'Rare Holo LV.X')) return { genre: 'brillante', motif: 'cosmos', contour: true }; // l'illustration et la bordure argentée, jamais le texte
   if (r === 'Hyper rare' || r === 'Méga Hyper Rare') return { genre: 'or' };
   if (r === 'Magnifique rare') return /^(bw|xy|sm|swsh|cel)/.test(c.setId) ? { genre: 'full', secrete: true } : { genre: 'brillante', motif: holoDe(c.setId) };
   if (pleineIllustration(c) || ['VMAX', 'VSTAR', 'Dresseur Full Art', 'Chromatique ultra rare', 'Shiny rare VMAX', 'Holo Rare VMAX', 'Holo Rare VSTAR', 'Rare Noir Blanc'].includes(r)) return { genre: 'full' };
@@ -141,8 +145,17 @@ export function finition(c, kind = '') {
   if (/Holo/.test(r) || (r === 'Rare' && /^(sv|me|30th)/.test(c.setId))) return { genre: 'holo', motif: holoDe(c.setId), dedans: true };
   return { genre: 'mate' };
 }
+/**
+ * Le swirl : une petite galaxie en spirale, perdue dans le film « Cosmos », que les collectionneurs recherchent. Pokémon ne dit pas combien il y en a : ici, un holo du Bloc EX sur douze, à peu près un par display.
+ * Une carte à swirl est rangée à part, sous le genre « swirl ».
+ */
+export const SWIRL = 12;
+export const BONUS_SWIRL = 1.3; // ce qu'il ajoute au prix de la carte, dans le jeu
+export const peutSwirl = (c) => /^ex/.test(c.setId ?? '') && finition(c).motif === 'cosmos';
+/** Ce qu'un genre ajoute au nom d'une carte. */
+export const nomGenre = (kind) => ({ reverse: ' reverse', promo: ', promo', swirl: ', avec un swirl' })[kind] ?? '';
 /** Ce que la page en dit. */
-export const nomFinition = ({ genre, motif }) => ({
-  alt: 'Texturée : des sillons comme une empreinte digitale', full: 'Texturée : de petites vagues sur toute la carte', or: 'Gravée et dorée', ar: 'Brillante et lisse', holo: 'Illustration holographique', reimpression: 'Réimpression entièrement brillante', brillante: 'Brillante',
+export const nomFinition = ({ genre, motif }, kind = '') => ({
+  alt: 'Texturée : des sillons comme une empreinte digitale', full: 'Texturée : de petites vagues sur toute la carte', or: 'Gravée et dorée', ar: 'Brillante et lisse', holo: 'Illustration holographique', reimpression: 'Réimpression gravée, brillante partout', brillante: 'Brillante',
   reverse: { feux: 'Reverse feux d’artifice', energies: 'Reverse à symboles d’énergie', moulinets: 'Reverse à moulinets', 'balles-etoiles': 'Reverse à Poké Balls et étoiles', 'balles-relief': 'Reverse à Poké Balls en relief', glace: 'Reverse brillante dans l’illustration', type: 'Reverse aux symboles de son type', 'grand-type': 'Reverse au grand symbole de son type', chevrons: 'Reverse en chevrons', paves: 'Reverse en galets, avec son médaillon', rond: 'Reverse au symbole d’énergie', uni: 'Reverse miroir' }[motif],
-}[genre] ?? '');
+}[genre] ?? '') + (kind === 'swirl' ? ', avec un swirl' : '');

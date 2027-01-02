@@ -3,7 +3,7 @@
 
 import { SIGNE, dollars } from './monnaie.js';
 import { creerExamen } from './examen.js';
-import { eclatDe, lireNote, nomNote, rangNote } from './notes.js';
+import { eclatDe, estDix, lireNote, nomNote, rangNote } from './notes.js';
 export { eclatDe };
 
 /** Ce que veut dire chaque note. */
@@ -48,8 +48,9 @@ export function creerRetours({ h, api, image, pluriel, pourcent, lien, noter, ve
       const { house, fee, odds, was, until } = d.houses.find((x) => x.house === choisie) ?? d.houses[0];
       boutons.forEach((b, i) => b.setAttribute('aria-pressed', String(d.houses[i].house === house)));
       const haut = Math.max(...odds.map((o) => o.p));
-      detail.replaceChildren(h('ul', { class: 's-notes', 'data-house': house, style: `--n:${odds.length}` }, odds.map((o) => { const { note, label } = lireNote(o.grade); return h('li', { 'data-eclat': eclatDe(o.grade), 'aria-label': `${nomNote(o.grade)} : ${pourcent(o.p)}, ${dollars(o.value)}` },
-        h('span', { class: 's-part nombre' }, pourcent(o.p)), h('span', { class: 's-colonne' }, h('i', { style: `height:${Math.max(3, o.p / haut * 100)}%` })),
+      const dix = odds.reduce((n, o) => n + (estDix(o.grade) ? o.p : 0), 0);
+      detail.replaceChildren(h('p', { class: 's-legende s-vu' }, dix ? 'Ses chances, vu son état.' : 'Ses chances, vu son état. Avec ces défauts, le 10 n’est plus possible.'), h('ul', { class: 's-notes', 'data-house': house, style: `--n:${odds.length}` }, odds.map((o) => { const { note, label } = lireNote(o.grade); return h('li', { 'data-eclat': eclatDe(o.grade), 'aria-label': `${nomNote(o.grade)} : ${pourcent(o.p)}, ${dollars(o.value)}` },
+        h('span', { class: 's-part nombre' }, o.p ? pourcent(o.p) : '0\u00a0%'), h('span', { class: 's-colonne' }, h('i', { style: `height:${Math.max(3, o.p / haut * 100)}%` })),
         h('b', { class: 's-plaque nombre', 'data-label': label }, note.replace('.', ',')), h('span', { class: `nombre ${o.value >= valeur ? 's-plus' : 's-moins'}` }, prixCourt(o.value))); })),
       LEGENDES[house] ? h('p', { class: 's-legende' }, LEGENDES[house]) : '',
       h('div', { class: 's-envoi' }, bouton(`Envoyer chez ${house}, ${dollars(fee)}`, false, () => (until < Date.now() ? annoncer('Cette promo vient de finir. Rouvre la carte pour voir le tarif d’aujourd’hui.') : envoyer(house))), h('span', { class: 's-serie' }, was ? `Au lieu de ${dollars(was)}. Retour dans 15 minutes` : 'Retour dans 15 minutes')));

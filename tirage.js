@@ -3,7 +3,7 @@
 // (TCGplayer, PokéBeach, Evol Vault, Card Shop Live, Pullnomics) ; avant, ce sont des estimations de collectionneurs.
 // L'ordre des places est celui d'un vrai booster : les communes, les peu communes, la reverse, puis la rare. Depuis Écarlate et Violet, une AR ou une SAR prend la place de la seconde reverse,
 // l'avant-dernière ; un ex ou une Ultra Rare est toujours la toute dernière carte (dripshop.live, ninepocket.net et ripyourfix.com, relevés le 2 janvier 2027).
-import { aUneReverse } from './finitions.js';
+import { aUneReverse, peutSwirl, SWIRL } from './finitions.js';
 
 const rare = (...noms) => (c) => noms.includes(c.rarity);
 const et = (...tests) => (c) => tests.every((t) => t(c));
@@ -206,7 +206,7 @@ export const connue = (id) => Boolean(PARTICULIERES[id] ?? EPOQUES.some(([re]) =
 /** Le God pack que donne le nombre `u`, entre 0 et 1, ou rien. */
 const miracle = (dieux, u) => dieux.find((d) => (u -= 1 / d.sur) < 0);
 
-/** Tire un booster : [{ carte, reverse, eclat, sur, source, dieu }], dans l'ordre de ses places (`ordonne`) ; dans un booster inventé ou un God pack, les plus belles en dernier. Dans un booster inventé, `parts` dit la part de chaque carte d'une chance ; ailleurs, elles se valent toutes. `dieu` : le God pack dont vient une belle carte, { nom, quoi, chance }. `hasard` rend un nombre entre 0 et 1. */
+/** Tire un booster : [{ carte, reverse, swirl, eclat, sur, source, dieu }], dans l'ordre de ses places (`ordonne`) ; dans un booster inventé ou un God pack, les plus belles en dernier. Dans un booster inventé, `parts` dit la part de chaque carte d'une chance ; ailleurs, elles se valent toutes. `dieu` : le God pack dont vient une belle carte, { nom, quoi, chance }. `hasard` rend un nombre entre 0 et 1. */
 export function tirer(places, hasard = Math.random) {
   const sorte = places.dieux?.length ? miracle(places.dieux, hasard()) : null;
   const dieu = sorte && { nom: sorte.nom, quoi: sorte.quoi, chance: sorte.chance }; // un nouveau à chaque booster : on sait où il commence
@@ -228,6 +228,7 @@ export function tirer(places, hasard = Math.random) {
       }
       return { carte: une(p.sinon), reverse: p.reverse, eclat: 0, sur: 1 };
     });
+    for (const t of ici) if (!t.reverse && peutSwirl(t.carte) && hasard() < 1 / SWIRL) t.swirl = true;
     return dieu || p.chances[0]?.parts ? ici.sort((a, b) => (a.carte.price?.amount ?? 0) - (b.carte.price?.amount ?? 0)) : ici; // la plus chère se garde pour la fin
   });
   if (places.ordonne && !dieu) return tirages;

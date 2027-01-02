@@ -269,6 +269,16 @@ html[data-lieu=simulateur]::view-transition-group(simu-trait) { animation-durati
 .simu .s-action { display: grid; gap: .9rem; }
 .simu .s-quantites { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 .simu .s-quantites button { padding: .55rem 0; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.simu .s-vu { margin-top: .6rem; }
+.simu .s-swirl { color: var(--accent-texte); }
+.simu .s-nombre { display: grid; gap: .6rem; }
+.simu .s-doser { display: grid; grid-template-columns: 1fr 5.2rem; gap: 1rem; align-items: center; }
+.simu .s-curseur { -webkit-appearance: none; appearance: none; width: 100%; height: 2.6rem; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; touch-action: pan-y; }
+.simu .s-curseur::-webkit-slider-runnable-track { height: .35rem; border-radius: 1rem; background: linear-gradient(90deg, var(--accent) var(--part, 0%), var(--trait-fort) var(--part, 0%)); }
+.simu .s-curseur::-moz-range-track { height: .35rem; border-radius: 1rem; background: linear-gradient(90deg, var(--accent) var(--part, 0%), var(--trait-fort) var(--part, 0%)); }
+.simu .s-curseur::-webkit-slider-thumb { -webkit-appearance: none; width: 1.5rem; height: 1.5rem; margin-top: -.575rem; border: 0; border-radius: 50%; background: var(--accent); box-shadow: 0 2px 8px rgb(0 0 0 / .4); }
+.simu .s-curseur::-moz-range-thumb { width: 1.5rem; height: 1.5rem; border: 0; border-radius: 50%; background: var(--accent); box-shadow: 0 2px 8px rgb(0 0 0 / .4); }
+.simu .s-ecrire { width: 100%; height: 2.6rem; padding: 0 .5rem; text-align: center; font-size: 1.1rem; }
 .simu .s-facon { display: grid; }
 .simu .s-facon[hidden] { display: none; }
 .simu .s-facon .choix { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
@@ -789,6 +799,7 @@ html[data-lieu=simulateur]::view-transition-group(simu-trait) { animation-durati
 @media (max-width: 1000px) { .simu .s-table { grid-template-columns: minmax(0, 1fr); } .simu .s-gauche { position: static; } .simu .s-panneau { width: min(34rem, 100%); margin: auto; } }
 @media (max-width: 700px) {
   .simu { --h: min(44vh, 112vw); }
+  .simu:has(.s-doser) { --h: min(38vh, 112vw); } /* la place du curseur */
   .simu .s-presentoir { --l: min(33vw, 17vh); margin-inline: -1rem; }
   .simu .s-fleche { display: none; } /* au doigt, on le fait glisser */
   .simu .s-cartel { grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; margin-top: .5rem; padding: 0 1rem; }
@@ -875,7 +886,7 @@ html[data-lieu=simulateur]::view-transition-group(simu-trait) { animation-durati
   .simu .s-cartes > .s-dieu { --range: calc((var(--n) + 2) * .026); } /* 4 % de la largeur, quel que soit le nom */
   .simu .s-panneau { gap: 1.2rem; }
   .simu .s-action { position: sticky; bottom: var(--dock); z-index: 2; margin: 0 -1rem; padding: .8rem 1rem; background: var(--fond); order: 9; }
-  html[data-lieu=simulateur]:has(.s-action) #annonce:popover-open { bottom: calc(var(--bas-ecran, 0px) + 13.6rem); } /* au-dessus du bouton, pas devant */
+  html[data-lieu=simulateur]:has(.s-action) #annonce:popover-open { bottom: calc(var(--bas-ecran, 0px) + 16.8rem); } /* au-dessus du bouton, pas devant */
   .simu .s-illustrations button { height: 3.4rem; }
   .simu .s-visees { gap: .5rem; }
   .simu .s-boutons { width: 100%; }
@@ -934,7 +945,7 @@ html[data-lieu=simulateur]::view-transition-group(simu-trait) { animation-durati
 
 /* La matière d'une carte : peinte par matiere.js à la place de son image ; en voile par-dessus quand l'image ne se laisse pas lire. */
 .simu .s-matiere { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.simu .s-voile { mix-blend-mode: color-dodge; } .simu .s-voile.s-encre { mix-blend-mode: multiply; }
+.simu .s-voile { mix-blend-mode: color-dodge; } .simu .s-voile.s-encre { mix-blend-mode: multiply; } .simu .s-voile.s-points { mix-blend-mode: screen; }
 .simu .visuel:has(> .s-matiere) > .s-reflet { display: none; }
 
 /* Une carte qu'on tient. --tl : sa largeur. */

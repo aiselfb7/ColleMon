@@ -1,4 +1,5 @@
 // La vitrine personnelle : un meuble éclairé, trois socles, et mes trois plus belles cartes qu'on prend en main. La place 1 est au milieu, la 2 à gauche, la 3 à droite.
+import { nomGenre } from './finitions.js';
 import { nomNote } from './notes.js';
 
 const memes = (a, b) => a && b && a.id === b.id && a.kind === b.kind && a.grade === b.grade;
@@ -13,7 +14,7 @@ export const meilleures = (cards) => [0, 1, 2].map((i) => cards[i] ?? null);
 
 export function creerPodium({ h, api, annoncer, noter, dollars, pluriel, tenir, possedee, fiche, lien, sansAccent }) {
   const ranger = async (cards) => (await api('POST', '/api/simulateur/vitrine', { cards: cards.map(cle) })).cards;
-  const nommer = (c) => `${c.grade ? nomNote(c.grade) : c.setName}${c.kind === 'reverse' ? ', reverse' : ''}`;
+  const nommer = (c) => `${c.grade ? nomNote(c.grade) : c.setName}${c.kind === 'reverse' ? ', reverse' : nomGenre(c.kind)}`;
 
   /** Met une carte en vitrine, ou l'en retire, depuis sa fiche. */
   async function basculer(c) {

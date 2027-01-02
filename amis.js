@@ -4,7 +4,7 @@ import { lireNote } from './notes.js';
 
 /** Le texte d'une collection (voir `pack` dans serveur/echanges.js) → [[carte, genre, note, combien], …]. Ce qui ne se lit pas est laissé de côté. */
 export const lireCollection = (texte) => String(texte ?? '').split(';').slice(0, 12_000).map((t) => t.split('|')).map(([id, kind = '', grade = '', n]) => [id, kind, grade, Number(n)])
-  .filter(([id, kind, grade, n]) => /^[\w.-]{1,40}$/.test(id) && ['', 'reverse', 'promo'].includes(kind) && (grade === '' || lireNote(grade).valeur > 0) && Number.isInteger(n) && n > 0 && n < 1e6);
+  .filter(([id, kind, grade, n]) => /^[\w.-]{1,40}$/.test(id) && ['', 'reverse', 'promo', 'swirl'].includes(kind) && (grade === '' || lireNote(grade).valeur > 0) && Number.isInteger(n) && n > 0 && n < 1e6);
 export const paire = (a, b) => [a, b].sort();
 const sansAccent = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
