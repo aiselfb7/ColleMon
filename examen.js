@@ -63,11 +63,11 @@ export function dessinDefaut(d) {
     'rayure-profonde': () => [svg('g', tourne, trait(`M${-185 * t} 5q${185 * t} ${-20} ${370 * t} 4`, 9, '#000000', .45), trait(`M${-185 * t} 0q${185 * t} ${-20} ${370 * t} 4`, 7, '#efeae0'), trait(`M${-60 * t} 12q${60 * t} ${-9} ${150 * t} 0`, 3, '#ffffff', .8))],
     pli: () => { const bosses = Array.from({ length: 9 }, (_, i) => `${((i - 4) * 58 * t).toFixed(0)} ${((hasard() - .5) * 13).toFixed(0)}`).join('L'); return [svg('g', { ...tourne }, svg('path', { d: `M${bosses}L${232 * t} 46L${-232 * t} 46Z`, fill: 'url(#x-pli)' }), trait(`M${bosses}`, 7, '#000000', .42), trait(`M${bosses}`, 4, '#f3efe6', .95))]; },
   }[d.type]();
-  return svg('g', { class: 's-defaut' }, g);
+  return svg('g', { class: `s-defaut${/^(ligne|point|micro-rayures|rayure)$/.test(d.type) ? ' s-au-jour' : ''}` }, g);
 }
 
 /** Les défauts d'une face, posés sur elle. */
-const calque = (defauts) => svg('svg', { class: 's-calque', viewBox: `0 0 ${L} ${H}`, 'aria-hidden': 'true' },
+export const calque = (defauts) => svg('svg', { class: 's-calque', viewBox: `0 0 ${L} ${H}`, 'aria-hidden': 'true' },
   svg('defs', {}, svg('linearGradient', { id: 'x-pli', x1: 0, y1: 0, x2: 0, y2: 1 }, svg('stop', { offset: 0, 'stop-color': '#000', 'stop-opacity': .4 }), svg('stop', { offset: 1, 'stop-color': '#000', 'stop-opacity': 0 }))), defauts.map(dessinDefaut));
 
 /** De combien décaler l'image pour que le cadre ait vraiment ce centrage. */

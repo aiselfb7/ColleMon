@@ -92,7 +92,8 @@ export function endroit({ critere, x, y }) {
  * L'examen d'une carte notée : `sous`, ses sous-notes ; `centre`, son centrage [% à gauche, % en haut] ; `defauts` : [{ critere, type, face, x, y, angle, taille, gravite, graine }], x et y de 0 à 1 depuis le coin en haut à gauche.
  * `copie` distingue deux exemplaires de la même carte avec la même note.
  */
-export function examenDe({ id, kind = '', grade, copie = 0 }) {
+export function examenDe({ id, kind = '', grade, copie = 0, graine }) {
+  if (graine) return etatDe(graine, grade);
   const hasard = hasardDe(`${id}|${kind}|${grade}|${copie}`);
   const sous = sousNotes(grade, hasard);
   const entre = (a, b) => a + (b - a) * hasard();
@@ -117,4 +118,39 @@ export function examenDe({ id, kind = '', grade, copie = 0 }) {
     }
   });
   return { sous, centre, defauts };
+}
+
+/**
+ * L'état d'une carte dont on connaît la `graine` : ses défauts sont les mêmes avant l'envoi et pendant l'examen, chez n'importe quelle société. Seule leur gravité suit la note.
+ * Ses points faibles, l'endroit de chaque défaut et le côté du décentrage ne dépendent que de la graine.
+ */
+function etatDe(graine, grade) {
+  const de = (quoi) => hasardDe(`${graine}|${quoi}`);
+  const tirees = sousNotes(grade, de('sous'));
+  const fragiles = CRITERES.map((c, i) => [de(c)(), i]).sort(([a], [b]) => a - b).map(([, i]) => i); // du plus abîmé au plus sain
+  let sous = [];
+  tirees.toSorted((a, b) => a - b).forEach((n, k) => { sous[fragiles[k]] = n; });
+  const { societe } = lireNote(grade);
+  if (noteFinale(societe, sous) !== grade || (societe === 'CCC' && sous[0] < 8)) sous = tirees; // le centrage a ses propres règles
+  const c = de('centre');
+  const [mini, maxi] = ECARTS[sous[0]] ?? [34, 38];
+  const fort = Math.round(mini + (maxi - mini) * c()) * (c() < .5 ? -1 : 1);
+  const faible = Math.round(Math.abs(fort) * .6 * c()) * (c() < .5 ? -1 : 1);
+  const centre = (c() < .6 ? [fort, faible] : [faible, fort]).map((n) => 50 + n);
+  const defauts = CRITERES.slice(1).flatMap((critere, i) => (GRAVITES[sous[i + 1]] ?? []).map((gravite, j) => {
+    const h = de(`${critere}${j}`);
+    const entre = (a, b) => a + (b - a) * h();
+    const cote = () => (h() < .5 ? 0 : 1);
+    const face = h() < (critere === 'surface' ? .78 : .5) ? 'recto' : 'verso';
+    const [x, y] = critere === 'coins' ? [cote(), cote()] : critere === 'surface' ? [entre(.2, .8), entre(.16, .84)] : h() < .6 ? [cote(), entre(.2, .8)] : [entre(.22, .78), cote()];
+    const types = TYPES[critere][gravite];
+    return { critere, type: types[Math.floor(h() * types.length)], face, x, y, angle: Math.round(entre(-70, 70)), taille: entre(.8, 1.2), gravite, graine: Math.floor(h() * 1e9) };
+  })).filter((d, i, l) => !l.slice(0, i).some((x) => x.critere === d.critere && x.face === d.face && Math.hypot(x.x - d.x, x.y - d.y) < .06)); // jamais deux fois au même endroit
+  return { sous, centre, defauts };
+}
+
+/** Ce qu'on voit d'une carte à l'œil nu, en la tournant dans la lumière : les petits défauts échappent, la loupe du gradeur ne les manquera pas. */
+export function aLOeil({ centre, defauts }) {
+  const ecart = Math.max(...centre.map((n) => Math.abs(n - 50)));
+  return { defauts: defauts.filter((d) => d.gravite > 1), decentree: ecart >= 12 ? (Math.abs(centre[0] - 50) === ecart ? (centre[0] > 50 ? 'vers la droite' : 'vers la gauche') : centre[1] > 50 ? 'vers le bas' : 'vers le haut') : null };
 }

@@ -1,0 +1,387 @@
+// La matière d'une carte : son relief et ses reflets, qui changent quand on l'incline. Quoi et où : finitions.js.
+// Tout est dessiné par la carte graphique, une seule fois pour le relief (gardé en mémoire), puis à chaque mouvement pour la lumière.
+// Une image que son site ne laisse pas lire reçoit les mêmes reflets, posés par-dessus comme un voile.
+import { finition } from './finitions.js';
+
+const [L, H] = [736, 1024]; // le relief
+const GARDES = 10; // reliefs gardés en mémoire
+
+// --- Les motifs des reverses et des holos ------------------------------------------
+// Un dessin dont la couleur dit comment le film est orienté à cet endroit : deux voisins orientés autrement ne s'allument pas ensemble.
+// Rouge et vert : la direction (un angle doublé) ; bleu : la force du reflet.
+
+const teinte = (degres, force = 1) => { const a = degres * Math.PI / 90; return `rgb(${[Math.cos(a), Math.sin(a)].map((v) => Math.round(127.5 + 127.5 * v)).join()},${Math.round(255 * force)})`; };
+const graine = (texte) => { let n = 2166136261; for (const c of texte) n = Math.imul(n ^ c.charCodeAt(), 16777619); return () => { n = Math.imul(n ^ (n >>> 15), 2246822507) + 0x6d2b79f5 | 0; return ((n ^ (n >>> 13)) >>> 0) / 4294967296; }; };
+
+/** Les symboles d'énergie, à notre façon : des formes simples dans un carré de 100. */
+const FORMES = {
+  G: 'M50 8C78 22 88 48 78 70 72 84 60 91 50 92 40 91 28 84 22 70 12 48 22 22 50 8ZM47 30V84H53V30Z', // une feuille
+  R: 'M52 6C58 26 84 38 82 64 80 84 66 94 50 94 32 94 18 82 18 64 18 50 28 42 32 30 38 38 42 42 42 50 52 40 56 24 52 6ZM50 84C60 84 66 77 65 68 64 60 56 56 54 48 46 54 35 60 35 70 35 78 41 84 50 84Z', // une flamme
+  W: 'M50 6C64 30 82 46 82 64 82 82 68 94 50 94 32 94 18 82 18 64 18 46 36 30 50 6ZM34 64C34 76 42 83 52 84 44 78 41 72 41 62Z', // une goutte
+  L: 'M62 4 22 54H46L34 96 80 40H54Z', // un éclair
+  P: 'M6 50C22 24 78 24 94 50 78 76 22 76 6 50ZM50 32A18 18 0 1 0 50 68 18 18 0 1 0 50 32ZM50 42A8 8 0 1 1 50 58 8 8 0 1 1 50 42Z', // un œil
+  F: 'M22 34H34V22H48V18H62V24H76V34H84V62C84 80 70 90 52 90 34 90 22 80 22 64ZM34 40V54H40V40ZM48 40V54H54V40ZM62 40V54H68V40Z', // un poing
+  D: 'M66 8A44 44 0 1 0 92 66 34 34 0 1 1 66 8Z', // un croissant
+  M: 'M50 6 88 28V72L50 94 12 72V28ZM50 26 30 38V62L50 74 70 62V38Z', // un écrou
+  Y: 'M50 6C56 34 66 44 94 50 66 56 56 66 50 94 44 66 34 56 6 50 34 44 44 34 50 6Z', // un éclat
+  N: 'M50 6 62 36 94 30 70 52 84 82 54 66 50 94 46 66 16 82 30 52 6 30 38 36Z', // une griffe
+  C: 'M50 6 61 36 93 37 68 57 77 88 50 70 23 88 32 57 7 37 39 36Z', // une étoile
+};
+const BALLE = 'M50 6A44 44 0 0 1 93 44H66A16 16 0 0 0 34 44H7A44 44 0 0 1 50 6ZM7 56H34A16 16 0 0 0 66 56H93A44 44 0 0 1 7 56ZM50 40A10 10 0 1 0 50 60 10 10 0 1 0 50 40Z';
+const ETOILE = FORMES.C;
+
+/** Le film d'une carte : [contexte, hasard, type] → le dessin. */
+const MOTIFS = {
+  uni: (g) => { const d = g.createLinearGradient(0, 0, L, H); d.addColorStop(0, teinte(20)); d.addColorStop(1, teinte(34)); g.fillStyle = d; g.fillRect(0, 0, L, H); },
+  /** Legendary Collection : des feux d'artifice serrés les uns contre les autres. */
+  feux(g, hasard) {
+    g.fillStyle = teinte(70, .35); g.fillRect(0, 0, L, H);
+    const feux = [];
+    for (let essai = 0; essai < 900 && feux.length < 46; essai++) { const [x, y, r] = [hasard() * L, hasard() * H, 54 + hasard() * 62]; if (feux.every((f) => Math.hypot(f.x - x, f.y - y) > (f.r + r) * .62)) feux.push({ x, y, r }); }
+    g.lineCap = 'round';
+    for (const { x, y, r } of feux) for (let anneau = 0; anneau < 3; anneau++) {
+      const n = 14 + anneau * 7;
+      for (let i = 0; i < n; i++) {
+        const a = (i + anneau * .5) / n * 2 * Math.PI;
+        const [de, vers] = [[.06, .3], [.36, .62], [.68, .97]][anneau];
+        g.strokeStyle = teinte(a * 180 / Math.PI + anneau * 25); g.lineWidth = 3 + anneau * 1.6;
+        g.beginPath(); g.moveTo(x + Math.cos(a) * r * de, y + Math.sin(a) * r * de); g.lineTo(x + Math.cos(a) * r * vers, y + Math.sin(a) * r * vers); g.stroke();
+      }
+    }
+  },
+  energies(g, hasard) { fond(g, 55, .5); semer(g, hasard, 92, (i) => Object.values(FORMES)[i % 9], 74, 20); },
+  /** EX Deoxys : des carreaux dont chaque quartier brille à son tour. */
+  moulinets(g) {
+    const c = L / 11;
+    for (let j = 0; j * c < H; j++) for (let i = 0; i < 11; i++) for (let q = 0; q < 8; q++) {
+      const [x, y, a] = [(i + .5) * c, (j + .5) * c, q * Math.PI / 4];
+      g.fillStyle = teinte(q * 45 + (i + j) % 2 * 22, q % 2 ? 1 : .7);
+      g.beginPath(); g.moveTo(x, y);
+      for (const b of [a, a + Math.PI / 4]) { const k = c / 2 / Math.max(Math.abs(Math.cos(b)), Math.abs(Math.sin(b))); g.lineTo(x + Math.cos(b) * k, y + Math.sin(b) * k); }
+      g.fill();
+    }
+  },
+  'balles-etoiles'(g, hasard) { fond(g, 48, .45); semer(g, hasard, 96, (i) => (i % 2 ? ETOILE : BALLE), 78, 0); },
+  'balles-relief'(g, hasard) { fond(g, 48, .45); semer(g, hasard, 118, () => BALLE, 104, 0, true); },
+  /** De Pouvoirs Émergents à Offensive Vapeur : le symbole du type en quinconce. */
+  type(g, hasard, forme) { fond(g, 28, .55); semer(g, () => .5, 104, () => forme, 80, 62); },
+  /** Soleil et Lune : un grand symbole à gauche, des petits derrière. */
+  'grand-type'(g, hasard, forme) { fond(g, 28, .5); semer(g, () => .5, 62, () => forme, 42, 46); disque(g, L * .27, H * .69, L * .33, 28, .5); tracer(g, forme, L * .27, H * .69, L * .56, 74); },
+  /** Épée et Bouclier : des carreaux, un symbole dans chacun. */
+  tuiles(g, hasard, forme) {
+    const c = L / 8;
+    for (let j = 0; j * c < H; j++) for (let i = 0; i < 8; i++) {
+      const pair = (i + j) % 2;
+      g.fillStyle = teinte(pair ? 20 : 64, pair ? .55 : .8); g.fillRect(i * c, j * c, c - 2.5, c - 2.5);
+      tracer(g, forme, (i + .5) * c, (j + .5) * c, c * .7, pair ? 72 : 12);
+    }
+  },
+  /** Écarlate et Violet : des galets serrés, avec le symbole en plusieurs tailles. */
+  'petites-tuiles'(g, hasard, forme) {
+    fond(g, 30, .25);
+    const c = L / 15;
+    const grand = (i, j) => (i % 5 === 1 || i % 5 === 2) && ((j + Math.floor(i / 5) * 2) % 5 < 2);
+    for (let j = 0; j * c < H; j++) for (let i = 0; i < 15; i++) {
+      if (grand(i, j)) continue;
+      g.fillStyle = teinte(18 + hasard() * 26, .5 + hasard() * .3);
+      g.beginPath(); g.roundRect(i * c + 1.5, j * c + 1.5, c - 3, c - 3, c * .3); g.fill();
+      if (hasard() < .45) tracer(g, forme, (i + .5) * c, (j + .5) * c, c * .7, 78);
+    }
+    for (let j = 0; j * c < H; j++) for (let i = 1; i < 15; i += 5) if (grand(i, j) && !(j && grand(i, j - 1))) { disque(g, (i + 1) * c, (j + 1) * c, c * .96, 66, .75); tracer(g, forme, (i + 1) * c, (j + 1) * c, c * 1.4, 12); }
+  },
+  // Les fonds holographiques, une époque après l'autre.
+  etoiles(g, hasard) { fond(g, 40, .3); for (let i = 0; i < 420; i++) { const [x, y, r] = [hasard() * L, hasard() * H, 3 + hasard() ** 3 * 20]; tracer(g, FORMES.Y, x, y, r * 2, hasard() * 180); } },
+  cosmos(g, hasard) { fond(g, 40, .32); for (let i = 0; i < 520; i++) disque(g, hasard() * L, hasard() * H, 1.5 + hasard() ** 4 * 30, hasard() * 180, .5 + hasard() * .5); },
+  traits(g, hasard) { for (let y = 0; y < H;) { const e = 2 + hasard() * 7; for (let x = 0; x < L;) { const l = 60 + hasard() * 240; g.fillStyle = teinte(hasard() * 180, .4 + hasard() * .6); g.fillRect(x, y, l, e); x += l; } y += e; } },
+  biais(g) { const d = g.createLinearGradient(0, H, L, 0); for (let i = 0; i <= 12; i++) d.addColorStop(i / 12, teinte(i * 30, .9)); g.fillStyle = d; g.fillRect(0, 0, L, H); },
+  toile(g, hasard) { fond(g, 30, .5); g.lineWidth = 5; for (let k = 0; k < 60; k++) { g.strokeStyle = teinte(hasard() * 180, .9); g.beginPath(); const y = k * H / 56 - 20; const p = hasard() * 6; for (let x = 0; x <= L; x += 16) g.lineTo(x, y + Math.sin(x / 46 + p) * 13 + Math.sin(x / 19 + p * 3) * 5); g.stroke(); } },
+  lignes(g, hasard) { for (let x = 0; x < L;) { const l = 1.5 + hasard() * 5; g.fillStyle = teinte(hasard() * 180, .5 + hasard() * .5); g.fillRect(x, 0, l, H); x += l; } },
+  mirage(g) { const d = g.createLinearGradient(0, 0, 0, H); for (let i = 0; i <= 10; i++) d.addColorStop(i / 10, teinte(i * 36, .9)); g.fillStyle = d; g.fillRect(0, 0, L, H); },
+};
+const fond = (g, angle, force) => { g.fillStyle = teinte(angle, force); g.fillRect(0, 0, L, H); };
+const disque = (g, x, y, r, angle, force) => { g.fillStyle = teinte(angle, force); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+function tracer(g, forme, x, y, taille, angle, relief) {
+  g.save(); g.translate(x - taille / 2, y - taille / 2); g.scale(taille / 100, taille / 100);
+  if (relief) { const d = g.createRadialGradient(36, 32, 4, 50, 50, 48); d.addColorStop(0, teinte(angle + 60)); d.addColorStop(.5, teinte(angle + 20)); d.addColorStop(1, teinte(angle - 30, .8)); g.fillStyle = d; } else g.fillStyle = teinte(angle);
+  g.fill(new Path2D(forme), 'evenodd'); g.restore();
+}
+/** Des formes en quinconce, tous les `pas`. */
+function semer(g, hasard, pas, forme, taille, angle, relief) {
+  let n = 0;
+  for (let j = -1; j * pas * .8 < H + pas; j++) for (let i = -1; i * pas < L + pas; i++) tracer(g, forme(n++), (i + (j % 2 ? .5 : 0)) * pas, j * pas * .8, taille, angle + (angle ? 0 : 30 + hasard() * 120), relief);
+}
+
+// --- La carte graphique -------------------------------------------------------------
+
+const SOMMETS = `#version 300 es
+in vec2 p; out vec2 uv; uniform vec2 sens;
+void main() { uv = vec2(p.x, p.y * sens.y + (1. - sens.y) * .5) * .5 + .5; uv.y = sens.y < 0. ? 1. - (p.y * .5 + .5) : p.y * .5 + .5; gl_Position = vec4(p, 0., 1.); }`;
+const ENTETE = `#version 300 es
+precision highp float; in vec2 uv; out vec4 sortie; const vec2 T = vec2(${L}., ${H}.);
+float alea(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+float bruit(vec2 q) { vec2 i = floor(q), f = fract(q); f = f * f * (3. - 2. * f); return mix(mix(alea(i), alea(i + vec2(1, 0)), f.x), mix(alea(i + vec2(0, 1)), alea(i + vec2(1, 1)), f.x), f.y); }
+vec2 sillon(sampler2D champ, vec2 q) { vec2 d = texture(champ, q).rg * 2. - 1.; float a = atan(d.y, d.x) * .5; return vec2(cos(a), sin(a)); }
+`;
+/** Les empreintes naissent du hasard : à chaque passage, chaque point s'accorde avec ses voisins le long du sillon, et s'oppose à ceux d'en face. */
+const SEMENCE = `${ENTETE} void main() { sortie = vec4(vec3(bruit(uv * T / 3.1) * .8 + alea(floor(uv * T)) * .2), 1.); }`;
+const PASSAGE = `${ENTETE} uniform sampler2D avant, champ; uniform float pas; uniform int travers;
+void main() {
+  vec2 d = sillon(champ, uv); float s = 0., n = 0.;
+  if (travers == 1) { vec2 e = vec2(-d.y, d.x); for (int i = -6; i <= 6; i++) { float x = float(i), w = exp(-x * x / 18.) * cos(x * 6.2832 / pas); s += (texture(avant, uv + e * x / T).r - .5) * w; n += abs(w); } sortie = vec4(vec3(.5 + .5 * tanh(s / n * 7.)), 1.); }
+  else { for (int i = -7; i <= 7; i++) { float x = float(i), w = exp(-x * x / 26.); s += texture(avant, uv + d * x / T).r * w; n += w; } sortie = vec4(vec3(s / n), 1.); }
+}`;
+/** La pente de la surface en chaque point, à partir de sa hauteur. Rouge et vert : la pente ; bleu : une teinte lente, propre à chaque région. */
+const PENTE = `${ENTETE} uniform sampler2D avant, champ; uniform int genre; uniform float pas;
+float hauteur(vec2 q) {
+  if (genre == 0) return texture(avant, q).r;
+  vec2 m = q * T;
+  if (genre == 1) { // de petites vagues, toutes dans le même sens, qui serpentent
+    float y = m.y + m.x * .36 + sin(m.x / 31. + bruit(m / 120.) * 5.) * 6.5 + sin(m.x / 83. + m.y / 140.) * 11.;
+    return .5 + .5 * sin(y * 6.2832 / pas);
+  }
+  vec2 c = (q - vec2(.5, .36)) * vec2(1., 1.39); // l'or : des rayons fins, croisés d'anneaux
+  float a = atan(c.y, c.x), r = length(c);
+  return .5 + .25 * sin(a * 150. + bruit(m / 60.) * 3.) * smoothstep(.02, .16, r) + .25 * sin(r * 430. + sin(a * 9.) * 2.);
+}
+void main() {
+  vec2 e = 1. / T;
+  vec2 g = vec2(hauteur(uv + vec2(e.x, 0)) - hauteur(uv - vec2(e.x, 0)), hauteur(uv + vec2(0, e.y)) - hauteur(uv - vec2(0, e.y)));
+  vec2 d = genre == 0 ? texture(champ, uv).rg : vec2(bruit(uv * vec2(3., 4.)), 0.);
+  sortie = vec4(clamp(g * .9, -1., 1.) * .5 + .5, genre == 0 ? .5 + .5 * sin(atan(d.y - .5, d.x - .5)) : d.x, hauteur(uv));
+}`;
+/** La lumière. \`penche\` : comment on tient la carte ; \`genre\` : 0 alternative, 1 full art, 2 or, 3 film lisse, 4 film à motif. */
+const LUMIERE = `${ENTETE} uniform sampler2D carte, relief; uniform vec2 penche, decale; uniform vec4 fenetre; uniform int genre, dedans; uniform float force; uniform int voile;
+vec3 arc(float t) { return .5 + .5 * cos(6.2832 * (t + vec3(0., .33, .67))); }
+float bande(float x, float l) { return exp(-x * x / (l * l)); }
+void main() {
+  vec3 encre = voile == 1 ? vec3(.62) : texture(carte, clamp((uv - .5) * .992 + .5 - decale, .002, .998)).rgb;
+  vec4 r = texture(relief, uv);
+  vec2 q = (uv - .5) * vec2(1., 1.39);
+  float gris = dot(encre, vec3(.3, .59, .11));
+  // Une lampe au-dessus à gauche : elle glisse sur la carte quand on la penche.
+  vec2 lampe = vec2(-.24, -.36) + vec2(penche.x, -penche.y) * 1.9;
+  float halo = bande(length(q - lampe), .62);
+  vec3 c = encre;
+  if (genre <= 2) {
+    vec2 n = (r.rg - .5) * 2.;
+    vec2 l = normalize(lampe - q + .0001);
+    float face = dot(n, l);
+    float trait = genre == 1 ? bande(dot(q, normalize(vec2(.45, 1.))) - dot(lampe, normalize(vec2(.45, 1.))) * .8, .2) + .55 * bande(dot(q, normalize(vec2(.45, 1.))) - dot(lampe, normalize(vec2(.45, 1.))) * .8 - .62, .16) : halo;
+    c *= 1. + face * (genre == 1 ? .24 : .36) - .05;
+    float teint = genre == 1 ? q.x * .55 + q.y * .9 + n.y * .1 + penche.x * 1.3 + penche.y : r.b * .55 + dot(n, vec2(.16, .22)) + length(q - lampe) * .8 + penche.x * .5;
+    vec3 film = genre == 2 ? mix(vec3(1., .8, .36), vec3(1., .96, .8), r.a) : genre == 1 ? mix(vec3(1.), arc(teint), .68) : mix(vec3(1.), arc(teint), .62);
+    float eclat = pow(clamp(face * .5 + .5, 0., 1.), genre == 1 ? 2.2 : 3.) * 1.25;
+    c += film * eclat * (.1 + trait * 1.05) * (.2 + .8 * gris) * .74 * force;
+    c += film * pow(max(face, 0.), 3.) * trait * .42 * force;
+  } else {
+    // Un film : il ne renvoie la lumière que dans le sens où il est orienté.
+    vec2 b = smoothstep(fenetre.xy - .004, fenetre.xy + .004, uv) * (1. - smoothstep(fenetre.zw - .004, fenetre.zw + .004, uv));
+    float image = b.x * b.y;
+    vec2 m = smoothstep(vec2(.03, .022), vec2(.036, .026), uv) * (1. - smoothstep(vec2(.964, .974), vec2(.97, .978), uv));
+    float ou = dedans == 1 ? image : dedans == 2 ? m.x * m.y * (1. - image) : 1.;
+    vec2 d = r.rg * 2. - 1.; float a = atan(d.y, d.x) * .5;
+    vec2 sens = vec2(cos(a), sin(a));
+    float ecart = dot(sens, (q - lampe) * vec2(1., .8)) + .1 * sin(a * 2.);
+    float allume = genre == 4 ? .16 + bande(ecart, .2) + .7 * bande(abs(ecart) - .62, .17) : .1 + .95 * halo + .5 * bande(dot(q, vec2(.7, .7)) - dot(lampe, vec2(.7, .7)) - .5, .2);
+    vec3 film = mix(vec3(1.), arc(ecart * 1.5 + a * .32 + q.y * .25 + penche.x * .6), genre == 4 ? .72 : .6);
+    float f = ou * r.b * force;
+    c = mix(c, c * .86 + .03, f * .8);
+    c += film * allume * f * (.12 + .88 * pow(gris, .8)) * .72;
+    if (dedans == 2) c += film * allume * f * .07; // le film se devine même sous l'encre sombre
+  }
+  c += vec3(1., .98, .94) * (pow(halo, 5.) * .1 + .025 * halo); // le vernis
+  sortie = vec4(voile == 1 ? max(c - encre, 0.) * .55 : c, 1.);
+}`;
+
+/** Une carte imprimée en largeur est redressée, comme à l'écran. */
+function redresser(i) {
+  if (i.naturalWidth <= i.naturalHeight) return i;
+  const t = document.createElement('canvas'); [t.width, t.height] = [i.naturalHeight, i.naturalWidth];
+  const g = t.getContext('2d'); g.translate(0, t.height); g.rotate(-Math.PI / 2); g.drawImage(i, 0, 0);
+  return t;
+}
+const lireImage = (url) => new Promise((ok, non) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.decoding = 'async'; i.onload = () => ok(redresser(i)); i.onerror = () => non(new Error('image illisible')); i.src = url; });
+
+/** Dans quel sens vont les traits du dessin, en 92 × 128 points : chaque sillon les longe. Là où l'image est unie, il tourne lentement. Un angle doublé, en rouge et vert. */
+export function orienter(pixels, l, h, hasard) {
+  const n = l * h;
+  const gris = Float32Array.from({ length: n }, (_, i) => (pixels[i * 4] * .3 + pixels[i * 4 + 1] * .59 + pixels[i * 4 + 2] * .11) / 255);
+  const flou = (s, r) => { // une moyenne glissante, deux fois : presque une gaussienne
+    for (let tour = 0; tour < 2; tour++) for (const [pas, long, autres, saut] of [[1, l, h, l], [l, h, l, 1]]) {
+      const t = new Float32Array(long);
+      for (let a = 0; a < autres; a++) { for (let i = 0; i < long; i++) { let v = 0; for (let k = -r; k <= r; k++) v += s[a * saut + Math.max(0, Math.min(long - 1, i + k)) * pas]; t[i] = v / (2 * r + 1); } for (let i = 0; i < long; i++) s[a * saut + i * pas] = t[i]; }
+    }
+    return s;
+  };
+  flou(gris, 1);
+  const [xx, yy, xy] = [0, 1, 2].map(() => new Float32Array(n));
+  for (let y = 0; y < h; y++) for (let x = 0; x < l; x++) {
+    const v = (a, b) => gris[Math.max(0, Math.min(h - 1, b)) * l + Math.max(0, Math.min(l - 1, a))];
+    const [gx, gy, i] = [v(x + 1, y) - v(x - 1, y), v(x, y + 1) - v(x, y - 1), y * l + x];
+    xx[i] = gx * gx; yy[i] = gy * gy; xy[i] = gx * gy;
+  }
+  for (const s of [xx, yy, xy]) flou(s, 3);
+  const [p1, p2, p3] = [hasard() * 6, hasard() * 6, hasard() * 6];
+  const [cx, cy] = [xx, yy].map(() => new Float32Array(n));
+  for (let y = 0; y < h; y++) for (let x = 0; x < l; x++) {
+    const i = y * l + x;
+    const e = xx[i] + yy[i];
+    // Le long du trait : à angle droit de la pente, donc l'angle doublé change de signe.
+    const [c, s] = [-(xx[i] - yy[i]), -2 * xy[i]];
+    const sur = Math.hypot(c, s) / (e + 1e-4) * Math.min(1, e * 260);
+    const u = Math.sin(x / l * 5 + p1) + Math.sin(y / h * 6 + p2) + Math.sin((x / l + y / h) * 4 + p3);
+    const k = (1 - Math.min(1, sur)) * .42;
+    const m = Math.hypot(c, s) || 1;
+    cx[i] = c / m * sur + Math.cos(u * 1.7) * k; cy[i] = s / m * sur + Math.sin(u * 1.7) * k;
+  }
+  flou(cx, 2); flou(cy, 2);
+  return Uint8Array.from({ length: n * 4 }, (_, j) => { const i = j >> 2; const m = Math.hypot(cx[i], cy[i]) || 1; return [cx[i] / m * 127.5 + 127.5, cy[i] / m * 127.5 + 127.5, 128, 255][j & 3]; });
+}
+
+/** Une carte dorée sur toute sa bordure : les secrètes d'Épée et Bouclier sont arc-en-ciel ou en or, sous la même rareté. */
+function doree(pixels, l, h) {
+  let [or, tout] = [0, 0];
+  for (let y = 0; y < h; y++) for (let x = 0; x < l; x++) {
+    if (x > 5 && x < l - 6 && y > 5 && y < h - 6) continue;
+    const i = (y * l + x) * 4;
+    const [r, v, b] = [pixels[i], pixels[i + 1], pixels[i + 2]];
+    tout++; if (r > 130 && r - b > 45 && r >= v && v > b && v / r > .66) or++;
+  }
+  return or / tout > .6;
+}
+
+let moteur; // un seul pour toutes les cartes : un navigateur n'en accorde que quelques-uns
+function allumer() {
+  const toile = document.createElement('canvas');
+  const gl = toile.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: false, powerPreference: 'low-power' });
+  if (!gl) return null;
+  const programme = (fragment) => {
+    const p = gl.createProgram();
+    for (const [sorte, source] of [[gl.VERTEX_SHADER, SOMMETS], [gl.FRAGMENT_SHADER, fragment]]) { const s = gl.createShader(sorte); gl.shaderSource(s, source); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); }
+    gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p);
+    const ou = new Map();
+    return { p, u: (nom) => { if (!ou.has(nom)) ou.set(nom, gl.getUniformLocation(p, nom)); return ou.get(nom); } };
+  };
+  const [semence, passage, pente, lumiere] = [SEMENCE, PASSAGE, PENTE, LUMIERE].map(programme);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const texture = (l, h, source = null, fin = false) => {
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    if (source instanceof Uint8Array || !source) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, l, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, source); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, source);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, fin ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+    if (fin) gl.generateMipmap(gl.TEXTURE_2D);
+    return t;
+  };
+  const cadre = gl.createFramebuffer();
+  const vers = (t) => { gl.bindFramebuffer(gl.FRAMEBUFFER, t ? cadre : null); if (t) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.viewport(0, 0, L, H); } };
+  const dessiner = (prog, textures, valeurs, sens = 1) => {
+    gl.useProgram(prog.p); gl.uniform2f(prog.u('sens'), 1, sens);
+    textures.forEach(([nom, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(prog.u(nom), i); });
+    for (const [nom, v, entier] of valeurs) if (entier) gl.uniform1i(prog.u(nom), v); else if (Array.isArray(v)) gl[`uniform${v.length}f`](prog.u(nom), ...v); else gl.uniform1f(prog.u(nom), v);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+  const petit = document.createElement('canvas'); [petit.width, petit.height] = [92, 128];
+  const g = petit.getContext('2d', { willReadFrequently: true });
+
+  /** Le relief d'une carte, et tout ce qu'il faut pour l'éclairer. */
+  function preparer(image, c, kind) {
+    let f = finition(c, kind);
+    const hasard = graine(c.id ?? c.name);
+    if (image) g.drawImage(image, 0, 0, 92, 128); else { g.fillStyle = '#888'; g.fillRect(0, 0, 92, 128); }
+    const { data } = g.getImageData(0, 0, 92, 128);
+    if (f.secrete && doree(data, 92, 128)) f = { genre: 'or' };
+    const carte = image ? texture(0, 0, image, true) : texture(1, 1);
+    const moderne = /^(sv|me|30th|swsh|cel|sm|det)/.test(c.setId ?? '');
+    const fenetre = f.genre === 'reverse' && !f.type && !f.dedans ? [.08, .155, .92, .5] : moderne ? [.075, .1, .925, .478] : [.095, .115, .905, .505];
+    const jeter = [carte];
+    let relief;
+    const genre = { alt: 0, full: 1, or: 2, ar: 3, brillante: f.motif ? 4 : 3, holo: 4, reverse: 4 }[f.genre] ?? 5;
+    if (genre <= 2) {
+      relief = texture(L, H, null, true);
+      if (genre === 0) {
+        const champ = texture(92, 128, orienter(data, 92, 128, hasard));
+        let [a, b] = [texture(L, H), texture(L, H)];
+        vers(a); dessiner(semence, [], []);
+        for (let k = 0; k < 8; k++) for (const travers of [1, 0]) { vers(b); dessiner(passage, [['avant', a], ['champ', champ]], [['pas', 8.2], ['travers', travers, true]]); [a, b] = [b, a]; }
+        vers(relief); dessiner(pente, [['avant', a], ['champ', champ]], [['genre', 0, true], ['pas', 8.2]]);
+        vers(null);
+        for (const t of [a, b, champ]) gl.deleteTexture(t);
+      } else { vers(relief); dessiner(pente, [['avant', carte], ['champ', carte]], [['genre', genre, true], ['pas', 8.8]]); vers(null); }
+      gl.bindTexture(gl.TEXTURE_2D, relief); gl.generateMipmap(gl.TEXTURE_2D);
+    } else {
+      const film = document.createElement('canvas'); [film.width, film.height] = [L, H];
+      const dessin = film.getContext('2d');
+      (MOTIFS[f.motif] ?? MOTIFS.uni)(dessin, hasard, f.type ? FORMES[f.type] : f.energie ? ETOILE : BALLE);
+      relief = texture(0, 0, film, true);
+    }
+    jeter.push(relief);
+    const dedans = f.genre === 'holo' ? 1 : f.genre === 'reverse' ? (f.dedans ? 1 : 2) : 0;
+    const force = { alt: 1, full: 1, or: 1, ar: .55, brillante: .5, holo: .85, reverse: f.motif === 'uni' ? .95 : 1.15 }[f.genre] ?? 0;
+    return { f, voile: !image, jeter: () => jeter.forEach((t) => gl.deleteTexture(t)),
+      rendre(vue, penche, decale) {
+        const { width: l, height: h } = vue.canvas;
+        if (toile.width < l || toile.height < h) { toile.width = Math.max(toile.width, l); toile.height = Math.max(toile.height, h); }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, toile.height - h, l, h);
+        dessiner(lumiere, [['carte', carte], ['relief', relief]], [['penche', penche], ['decale', decale], ['fenetre', fenetre], ['genre', Math.min(genre, 4), true], ['dedans', dedans, true], ['force', force], ['voile', image ? 0 : 1, true]], -1);
+        vue.drawImage(toile, 0, 0, l, h, 0, 0, l, h);
+      } };
+  }
+  const gardes = new Map(); // carte → promesse de sa matière
+  toile.addEventListener('webglcontextlost', () => { moteur = undefined; }); // la prochaine carte en allumera un autre
+  return { perdu: () => gl.isContextLost(), chercher(c, kind, url) {
+    const cle = `${url}|${kind}|${c.id}`;
+    if (!gardes.has(cle)) {
+      const p = (/^https:\/\/www\.pokepedia\.fr/.test(url) ? Promise.resolve(null) : lireImage(url).catch(() => null)).then((i) => preparer(i, c, kind));
+      p.catch(() => gardes.delete(cle));
+      gardes.set(cle, p);
+    }
+    const p = gardes.get(cle); gardes.delete(cle); gardes.set(cle, p); // la plus récente à la fin
+    return p;
+  }, oublier(enVue) { for (const [cle, p] of gardes) { if (gardes.size <= GARDES) break; if (enVue.has(p)) continue; gardes.delete(cle); p.then((m) => m.jeter(), () => {}); } } };
+}
+
+const enVue = new Map(); // matière → combien de vues s'en servent
+
+/** La matière d'une petite image, dans une liste : peinte une fois, sous une lumière fixe, puis laissée là. */
+export function figer(boite, c, { kind, url, pose = [.34, .2] }) {
+  const m = poserMatiere(boite, c, { kind, url, prete: (f) => { if (f?.genre !== 'mate') m.pencher(...pose); requestAnimationFrame(() => requestAnimationFrame(() => m.fermer())); } });
+}
+/**
+ * Pose la matière d'une carte sur son image. `boite` : le « .visuel » qui contient l'image ; `url` : l'image à lire.
+ * Rend { pencher(x, y), fermer() } : x et y de -1 à 1, comment on la tient. Tant qu'elle n'est pas prête, ou si l'image ne se laisse pas lire, l'image ordinaire reste.
+ */
+export function poserMatiere(boite, c, { kind = '', url, decale = [0, 0], prete = () => {} }) {
+  let [matiere, promesse, vue, attend, ferme] = [null, null, null, 0, false];
+  let ici = [0, 0];
+  const dessiner = () => { attend = 0; if (!ferme && matiere && vue) matiere.rendre(vue, ici, decale); };
+  const demander = () => { attend ||= requestAnimationFrame(dessiner); };
+  (async () => {
+    if (finition(c, kind).genre === 'mate' && !decale.some(Boolean)) { prete({ genre: 'mate' }); return; }
+    if (moteur === undefined || moteur?.perdu()) { try { moteur = allumer(); } catch (e) { console.warn(e); moteur = null; } }
+    if (!moteur) throw new Error('pas de carte graphique');
+    promesse = moteur.chercher(c, kind, url);
+    enVue.set(promesse, (enVue.get(promesse) ?? 0) + 1);
+    moteur.oublier(enVue);
+    const m = await promesse;
+    if (ferme) return;
+    const canvas = document.createElement('canvas');
+    canvas.className = `s-matiere${m.voile ? ' s-voile' : ''}`; canvas.setAttribute('aria-hidden', 'true');
+    boite.append(canvas);
+    const mesurer = () => { const l = Math.round(Math.min(L * 1.35, (boite.offsetWidth || 240) * Math.min(3, devicePixelRatio || 1))); if (canvas.width !== l) { canvas.width = l; canvas.height = Math.round(l * 1.3755); demander(); } };
+    mesurer();
+    const taille = new ResizeObserver(mesurer); taille.observe(boite);
+    fermetures.push(() => taille.disconnect());
+    vue = canvas.getContext('2d', { alpha: false });
+    matiere = m;
+    if (m.voile && decale.some(Boolean)) boite.querySelector('img')?.style.setProperty('translate', decale.map((v) => `${(v * 100).toFixed(2)}%`).join(' '));
+    dessiner();
+    prete(m.f);
+  })().catch(() => { if (!ferme) { boite.classList.add('s-sans-matiere'); prete(null); } });
+  const fermetures = [];
+  return {
+    pencher(x, y) { ici = [x, y]; if (matiere) demander(); },
+    fermer() { ferme = true; fermetures.forEach((f) => f()); if (promesse) { const n = enVue.get(promesse) - 1; if (n > 0) enVue.set(promesse, n); else enVue.delete(promesse); } },
+  };
+}

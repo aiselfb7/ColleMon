@@ -1,4 +1,5 @@
-// Le booster fermé, en volume : il pivote sous le doigt, se déchire par le haut, et les cartes en sortent.
+// Le booster fermé, en volume : il pivote sous le doigt, s'ouvre par le haut, et les cartes en sortent.
+// Deux façons de l'ouvrir : pour de vrai, en écartant l'avant et l'arrière jusqu'à ce que la soudure cède ; ou en déchirant la bande du haut.
 // Tout est en CSS 3D : les photos viennent d'autres sites, un canvas ou WebGL n'aurait pas le droit de les lire.
 // La photo est découpée en facettes posées sur une forme de coussin. Vue de face, chacune reste à sa place : l'illustration n'est jamais déformée.
 // Les places sont en parts de la largeur et de la hauteur du sachet ; les reliefs, en parts de sa hauteur.
@@ -15,7 +16,32 @@ export const SILHOUETTE = [[0, 0], [1, 0], ...COTE.map(([x, y]) => [1 - x, y]), 
 const PLACE = 'translate3d(calc(var(--l) * var(--x)), calc(var(--h) * var(--y)), 0)'; // celle d'un morceau posé à plat
 const VU = 'simulateur-paquet'; // l'indication de la première fois
 
+const PLI = .44; // jusqu'où le devant s'ouvre, quand on l'écarte
+const COLONNES = [0, .06, .15, .26, .37, .46, .54, .63, .74, .85, .94, 1];
+const RANGS = 6;
+/** Le devant qui s'écarte, en triangles : trois points suffisent à poser un triangle, ses voisins le touchent donc exactement. Sommets [x, y], dans le sens des aiguilles d'une montre. */
+export const TRIANGLES = COLONNES.slice(1).flatMap((x1, i) => Array.from({ length: RANGS }, (_, j) => {
+  const [x0, y0, y1] = [COLONNES[i], PLI * j / RANGS, PLI * (j + 1) / RANGS];
+  return i < (COLONNES.length - 1) / 2 ? [[[x0, y0], [x1, y0], [x0, y1]], [[x1, y0], [x1, y1], [x0, y1]]] : [[[x0, y0], [x1, y0], [x1, y1]], [[x0, y0], [x1, y1], [x0, y1]]];
+}).flat());
 const borner = (n) => Math.max(0, Math.min(1, n));
+/** Jusqu'où s'ouvre le sachet quand on a tiré de `d` (en parts de sa hauteur) : la soudure résiste d'abord, puis cède d'un coup. */
+export const CEDE = .17;
+export const ecartement = (d) => (d < CEDE ? .12 * (d / CEDE) ** .7 : borner(.34 + (d - CEDE) * 1.9));
+/** La hauteur du coussin en ce point. */
+const relief = (x, y) => BOMBE * Math.max(0, Math.min(...PLANS.map(([z, px, py]) => z + px * x + py * y)));
+/** Le devant du sachet, écarté de `q` : le point (x, y) du film, en parts de la largeur et de la hauteur. Il s'enroule vers nous, beaucoup au milieu, presque pas sur les côtés, qui restent soudés. */
+const courbure = (x, q) => q * (.3 + 1.95 * Math.sin(Math.PI * borner(x)) ** .8) / PLI; // en radians par unité de hauteur
+/** De combien le film a tourné en ce point, en radians. */
+const enroule = (x, y, q) => courbure(x, q) * Math.max(0, PLI - y);
+export function ecarte(x, y, q) {
+  const v = Math.max(0, PLI - y);
+  const courbe = courbure(x, q);
+  const a = courbe * v;
+  const [monte, avance] = a < .001 ? [v, 0] : [Math.sin(a) / courbe, (1 - Math.cos(a)) / courbe];
+  const k = Math.min(1, q * 4);
+  return [.5 + (x - .5) * (1 - .1 * q * v / PLI), Math.min(y, PLI) === y ? PLI - monte : y, avance + relief(x, y) * (1 - k) + relief(x, PLI) * k];
+}
 /** Un angle qui résiste de plus en plus, et ne dépasse jamais `max`. */
 export const retenir = (angle, max) => max * Math.tanh(angle / max);
 
@@ -102,12 +128,13 @@ export function manier(el, { poser, calme, max = [16, 32], souffle = 0, pris, ha
     const [dx, dy] = [e.clientX - geste.x, e.clientY - geste.y];
     if (!geste.sorte) {
       if (Math.hypot(dx, dy) < 6) return;
-      if (e.pointerType !== 'mouse' && Math.abs(dy) > Math.abs(dx)) { geste = null; return; } // la page défile
-      geste.sorte = haut && Math.abs(dx) > Math.abs(dy) && geste.y - r.top < r.height * .2 ? 'haut' : 'pivot';
+      const enHaut = haut && geste.y - r.top < r.height * (haut.libre?.() ? .3 : .2);
+      if (e.pointerType !== 'mouse' && Math.abs(dy) > Math.abs(dx) && !(enHaut && haut.libre?.())) { geste = null; return; } // la page défile
+      geste.sorte = enHaut && (haut.libre?.() || Math.abs(dx) > Math.abs(dy)) ? 'haut' : 'pivot';
       glisse = true;
       pris?.();
     }
-    if (geste.sorte === 'haut') haut.tirer((geste.x - r.left) / r.width, (e.clientX - r.left) / r.width);
+    if (geste.sorte === 'haut') haut.tirer((geste.x - r.left) / r.width, (e.clientX - r.left) / r.width, Math.hypot(dx, dy) / r.height);
     else viser(retenir(-dy / r.height * max[0] * 3.4, max[0]), retenir(dx / r.width * max[1] * 2.3, max[1]));
   });
   const lacher = (e) => {
@@ -124,7 +151,8 @@ export function manier(el, { poser, calme, max = [16, 32], souffle = 0, pris, ha
   return { viser, lache: () => { geste = null; }, glisse: (e) => glisse && e.detail > 0 };
 }
 
-export function creerPaquet({ h, photo, logo, animer, calme }) {
+/** `facon()` : « vraie », on écarte le haut ; « dechire », on arrache la bande. */
+export function creerPaquet({ h, photo, logo, animer, calme, facon = () => 'dechire' }) {
   /** Un morceau du sachet : son cadre, le plan où il est posé (comme dans PLANS) et ce qu'il découpe. */
   const morceau = (classe, [x0, y0, x1, y1], [z, px, py], trace, ...dedans) => h('span', { class: `s-morceau ${classe}`, style: `--x:${x0};--y:${y0};--z:${z + px * x0 + py * y0};--a:${px};--b:${py};width:${pc(x1 - x0)};height:${pc(y1 - y0)};${trace ? `--trace:${tracer(trace)}` : ''}` }, ...dedans);
   const aPlat = (z) => [z, 0, 0];
@@ -142,18 +170,40 @@ export function creerPaquet({ h, photo, logo, animer, calme }) {
     const haut = rogner(contour, ([x, y]) => dechirure(x) + .002 - y, baisser(.002)); // il recouvre à peine le corps : rien ne trahit la coupe
     const corps = rogner(contour, ([x, y]) => y - dechirure(x), ligne);
     const [g, d] = [.18, .5, .82].map((y) => bords(contour, y)).reduce(([a, b], [c, e]) => [Math.max(a, c), Math.min(b, e)]);
-    const facettes = PLANS.map((plan) => {
+    const facettes = (corps) => PLANS.map((plan) => {
       const [,,, x0, x1] = plan;
       const forme = facette(plan, rogner(corps, ([, y]) => BAS + JOINT - y));
+      if (forme.length < 3) return [];
       const place = cadre(forme);
       const n = (x) => cote(x0) + (cote(x1) - cote(x0)) * (x - x0) / (x1 - x0);
       const lisse = x0 > g && x1 < d; // le long des côtés, une ombre suffit
       return morceau(x0 && !lisse ? 's-bord' : '', place, plan.slice(0, 3).map((p) => p * BOMBE), forme, lisse && lustre(n(place[0]), n(place[2]), place[2] - place[0]));
     });
-    const tranche = Array.from({ length: 4 }, (_, k) => { const y = .125 + .018 * k; const m = morceau('s-tranche', [g, y, d, 1.005 - y], aPlat(.0065 - .0062 * k)); m.style.setProperty('--k', k); return m; });
+    const tranches = (haut) => Array.from({ length: 4 }, (_, k) => { const y = .125 + .018 * k; const m = morceau('s-tranche', [g, Math.max(y, haut), d, 1.005 - y], aPlat(.0065 - .0062 * k)); m.style.setProperty('--k', k); return m; }).toReversed();
+    const bas = rogner(contour, ([, y]) => y - PLI + JOINT);
     return {
-      corps: [...tranche.toReversed(), morceau('s-lisere', [0, SERTI - .016, 1, SERTI + .016], aPlat(-.0016), [...ligne.map(([x, y]) => [x, y - .0022 - .0032 * Math.sin(x * 47) ** 2]), ...baisser(.004).toReversed()]),
-        morceau('', [0, SERTI - .012, 1, .996], aPlat(-.0008), corps), ...facettes, morceau('s-serti', [0, BAS, 1, 1], aPlat(0), contour, lustre(-16, 16, 1))],
+      contour,
+      /** Le sachet qu'on écarte : le bas ne bouge pas, et le devant est une nappe de petits morceaux. */
+      ecarte: () => {
+        const nappe = [];
+        for (const coins of TRIANGLES) {
+          let forme = contour; // coupé aux trois côtés, qui débordent un peu sur les voisins
+          for (const [k, [x, y]] of coins.entries()) {
+            const [dx, dy] = [coins[(k + 1) % 3][0] - x, coins[(k + 1) % 3][1] - y];
+            const long = Math.hypot(dx, dy);
+            forme = rogner(forme, ([a, b]) => (dx * (b - y) - dy * (a - x)) / long + .0035);
+            if (forme.length < 3) break;
+          }
+          if (forme.length < 3) continue;
+          const ici = cadre(forme);
+          const nuit = h('i', { class: 's-nuit' });
+          nappe.push({ coins, ici, nuit, envers: morceau('s-envers', ici, aPlat(0), forme), endroit: morceau('', ici, aPlat(0), forme, nuit) });
+        }
+        return { fixes: [...tranches(PLI - .02), morceau('', [0, PLI - JOINT, 1, .996], aPlat(-.0008), bas), ...facettes(bas).flat(), morceau('s-serti', [0, BAS, 1, 1], aPlat(0), contour, lustre(-16, 16, 1))], nappe };
+      },
+      fond: [[.02, .012], [.25, .002], [.5, -.004], [.75, .002], [.98, .012], [.97, .5], [.03, .5]], // le film de derrière, debout
+      corps: [...tranches(0), morceau('s-lisere', [0, SERTI - .016, 1, SERTI + .016], aPlat(-.0016), [...ligne.map(([x, y]) => [x, y - .0022 - .0032 * Math.sin(x * 47) ** 2]), ...baisser(.004).toReversed()]),
+        morceau('', [0, SERTI - .012, 1, .996], aPlat(-.0008), corps), ...facettes(corps).flat(), morceau('s-serti', [0, BAS, 1, 1], aPlat(0), contour, lustre(-16, 16, 1))],
       bande: () => morceau('s-serti', [0, 0, 1, SERTI + .012], aPlat(.0012), haut, lustre(-16, 16, 1)),
       haut,
       dos: [...ligne.map(([x, y]) => [.012 + .976 * x, y - .004 - .013 * Math.sin(Math.PI * x) ** .6]), [.97, .3], [.03, .3]], // le film de derrière, qui bâille
@@ -175,7 +225,10 @@ export function creerPaquet({ h, photo, logo, animer, calme }) {
     const interieur = h('span', { class: 's-interieur' });
     const liasse = h('span', { class: 's-liasse' }, h('span', { class: 's-dos' }), h('span', { class: 's-dos' }), h('span', { class: 's-dos' }));
     const sorties = h('span', { class: 's-sorties' }, liasse);
-    const el = h('button', { type: 'button', class: 's-paquet' }, derriere, ombre, interieur, sorties, vue);
+    const el = h('button', { type: 'button', class: 's-paquet' }, derriere, ombre, interieur, sorties, vue, h('span', { class: 's-poignee' }));
+    const vraie = facon() === 'vraie';
+    el.classList.toggle('s-vraie', vraie);
+    let nappe; // les morceaux du devant, quand on l'écarte
     let art; // l'illustration habillée
     let formes;
     let bande; // le haut du sachet
@@ -188,6 +241,7 @@ export function creerPaquet({ h, photo, logo, animer, calme }) {
       essai++;
       p = 0;
       bouts = null;
+      if (nappe) { nappe = null; sachet.replaceChildren(...formes.corps); }
       bande?.remove();
       bande = formes.bande();
       sachet.append(bande);
@@ -199,7 +253,7 @@ export function creerPaquet({ h, photo, logo, animer, calme }) {
       formes = habiller(art?.outline ? art.outline[1].split(';')[0].split(',').map((c) => c.split(' ').map((n) => n / 100)) : SILHOUETTE);
       sachet.replaceChildren(...formes.corps);
       fermer();
-      interieur.style.clipPath = tracer(formes.dos);
+      interieur.style.clipPath = tracer(vraie ? formes.fond : formes.dos);
       const uni = () => { if (art === nouveau) { el.classList.add('s-sans-photo'); el.style.removeProperty('--photo'); sachet.append(h('span', { class: 's-marque' }, logo(serie))); } };
       el.classList.remove('s-sans-photo');
       if (!art?.photo.length) { uni(); return; }
@@ -220,6 +274,41 @@ export function creerPaquet({ h, photo, logo, animer, calme }) {
       derriere.replaceChildren(...Array.from({ length: combien }, (_, i) => h('span', { class: 's-derriere', style: `--i:${(Math.floor(i / 2) + 1) * (i % 2 ? -1 : 1)}` }, photo(liste[i + 1].art, liste[i + 1].serie, 'photo'))).reverse());
       if (!formes || devant.art !== art) habit(devant.art, devant.serie);
     };
+
+    // --- L'ouverture pour de vrai ------------------------------------------------------
+
+    /** Le devant devient une nappe souple. */
+    function pincer() {
+      const f = formes.ecarte();
+      nappe = f.nappe;
+      bouts = []; // entamé
+      bande.remove();
+      sachet.replaceChildren(...f.fixes, ...nappe.flatMap((n) => [n.envers, n.endroit]));
+      el.classList.add('s-entame');
+    }
+    /** Écarte le devant de `q`, de 0 à 1. */
+    function ecarter(q) {
+      p = q;
+      const [l, H] = [el.offsetWidth, el.offsetHeight];
+      const point = (x, y) => { const [a, b, c] = ecarte(x, y, q); return [a * l, b * H, c * H]; };
+      for (const { coins: [A, B, C], ici: [x0, y0], envers, endroit, nuit } of nappe) {
+        const [a, b, c] = [point(...A), point(...B), point(...C)];
+        const [bx, by, cx, cy] = [(B[0] - A[0]) * l, (B[1] - A[1]) * H, (C[0] - A[0]) * l, (C[1] - A[1]) * H];
+        const aire = bx * cy - by * cx;
+        const u = a.map((v, k) => ((b[k] - v) * cy - (c[k] - v) * by) / aire); // où vont un pixel vers la droite, et un vers le bas
+        const w = a.map((v, k) => ((c[k] - v) * bx - (b[k] - v) * cx) / aire);
+        const o = a.map((v, k) => v + u[k] * (x0 - A[0]) * l + w[k] * (y0 - A[1]) * H);
+        const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+        const pose = (de) => `matrix3d(${[...u, 0, ...w, 0, ...n, 0, ...o.map((v, k) => v + n[k] * de), 1].map((v) => v.toFixed(5)).join()})`;
+        endroit.style.transform = pose(.6);
+        envers.style.transform = pose(-.4);
+        endroit.style.visibility = n[2] < -.3 ? 'hidden' : ''; // un seul des deux côtés se voit : la moitié de travail en moins
+        envers.style.visibility = n[2] > .3 ? 'hidden' : '';
+        const [x, y] = [(Math.min(A[0], B[0], C[0]) + Math.max(A[0], B[0], C[0])) / 2, (Math.min(A[1], B[1], C[1]) + Math.max(A[1], B[1], C[1])) / 2];
+        nuit.style.opacity = ((1 - Math.cos(enroule(x, y, q))) * .3).toFixed(3); // la même ombre pour les deux triangles d'une case
+        envers.style.setProperty('--clair', (.72 + .28 * Math.max(0, -n[2])).toFixed(3));
+      }
+    }
 
     // --- La déchirure ----------------------------------------------------------------
 
@@ -266,7 +355,8 @@ export function creerPaquet({ h, photo, logo, animer, calme }) {
     const refermer = async () => {
       if (!bouts) return;
       const [moi, de] = [++essai, p];
-      await pendant(calme() ? 0 : 260, (k) => { if (moi === essai) dechirer(de * (1 - k) ** 3); });
+      const faire = vraie ? ecarter : dechirer;
+      await pendant(calme() ? 0 : 260, (k) => { if (moi === essai) faire(de * (1 - k) ** 3); });
       if (moi === essai) fermer();
     };
 
@@ -276,16 +366,29 @@ export function creerPaquet({ h, photo, logo, animer, calme }) {
       for (const x of el.querySelectorAll('.s-ombre, .s-lustre, .s-bord')) { x.style.setProperty('--bascule', bascule); x.style.setProperty('--pivot', pivot); }
     };
 
+    let cede = false; // la soudure vient de lâcher
     const main = manier(el, { poser, calme, souffle: 1.7, pris: oublier, haut: {
-      tirer(de, a) {
+      libre: () => vraie,
+      tirer(de, a, loin) {
         essai++;
+        if (vraie) {
+          if (!nappe) { cede = false; pincer(); }
+          const q = ecartement(loin);
+          ecarter(q);
+          main.viser(-4 - q * 12, (a - de) * 8);
+          if (!cede && loin >= CEDE) { cede = true; craquer(); }
+          if (q > .97) { main.lache(); ouvrir(); }
+          return;
+        }
         if (!bouts || (!p && Math.sign(a - de) !== sens)) entamer(Math.sign(a - de) || 1);
         dechirer(avancee(de, a, sens));
         main.viser(-5, sens * (p - .5) * 14);
         if (p > .97) { main.lache(); ouvrir(); }
       },
-      lacher(tout) { if (tout && p > .55) ouvrir(); else refermer(); },
+      lacher(tout) { if (tout && p > (vraie ? .3 : .55)) ouvrir(); else refermer(); },
     } });
+    /** La soudure cède : le sachet sursaute dans la main. */
+    function craquer() { navigator.vibrate?.(14); animer(vue, [{ translate: '0 0' }, { translate: '0 1.1%', offset: .3 }, { translate: '0 -.5%', offset: .65 }, { translate: '0 0' }], { duration: 190, fill: 'none' }); }
 
     async function ouvrir() {
       if (el.disabled) return;
@@ -297,6 +400,7 @@ export function creerPaquet({ h, photo, logo, animer, calme }) {
       if (!el.isConnected) return;
       if (calme()) { suite(); return; }
       if (el.getBoundingClientRect().top < 0) scrollTo({ top: 0, behavior: 'smooth' }); // ouvert du bas de la page, sur téléphone
+      if (vraie) { await sortir(); return; }
       if (!bouts) entamer(1);
       const de = p;
       await pendant(380 * (1 - de), (k) => dechirer(de + (1 - de) * k * k * (3 - 2 * k)));
@@ -312,11 +416,34 @@ export function creerPaquet({ h, photo, logo, animer, calme }) {
       ]);
       if (el.isConnected) suite(liasse.getBoundingClientRect());
     }
+    /** La vraie ouverture, jusqu'au bout : on tire, la soudure résiste, cède, le sachet bâille, et les cartes montent. */
+    async function sortir() {
+      if (!nappe) { pincer(); ecarter(0); }
+      if (p < .3) {
+        const de = p;
+        await pendant(330, (k) => ecarter(de + (.12 - de) * k + Math.sin(k * 26) * .006 * k)); // il force
+        craquer();
+      }
+      main.viser(-17, 0);
+      const de = p;
+      await pendant(430 * (1 - de) + 60, (k) => ecarter(de + (1 - de) * (1 - (1 - k) ** 3)));
+      el.classList.add('s-ouvert');
+      if (!el.isConnected) return;
+      const sol = Math.max(document.documentElement.scrollHeight, innerHeight) - scrollY - el.getBoundingClientRect().bottom - 16;
+      const tomber = (fin) => [{ translate: '0 0', opacity: 1 }, { opacity: 1, offset: fin - .4 }, { opacity: 0, offset: fin }, { translate: `0 ${Math.min(sol, el.offsetHeight * .8)}px`, opacity: 0 }];
+      main.viser(-6, 0);
+      await Promise.all([
+        animer(liasse, [{ transform: 'none' }, { transform: 'translateY(-10%)', offset: .25 }, { transform: 'translateY(-52%)' }], { duration: 620, easing: 'cubic-bezier(.35,.1,.3,1)' }),
+        ...[[vue, 1], [ombre, .6], [interieur, .9]].map(([x, fin]) => animer(x, tomber(fin), { duration: 430, delay: 330, easing: 'cubic-bezier(.5,0,.8,.6)' })),
+        animer(derriere, [{ opacity: 1 }, { opacity: 0 }], { duration: 300, delay: 300 }),
+      ]);
+      if (el.isConnected) suite(liasse.getBoundingClientRect());
+    }
     el.addEventListener('click', (e) => { if (!main.glisse(e)) ouvrir(); });
 
     // Une seule fois, une ligne qui dit quoi faire.
     let astuce = null;
-    try { if (!localStorage.getItem(VU)) { astuce = h('span', { class: 's-astuce' }, 'Fais-le pivoter, ou déchire le haut'); el.append(astuce); } } catch { /* navigation privée */ }
+    try { if (!localStorage.getItem(VU)) { astuce = h('span', { class: 's-astuce' }, vraie ? 'Pince le haut et tire pour l’ouvrir' : 'Fais-le pivoter, ou déchire le haut'); el.append(astuce); } } catch { /* navigation privée */ }
     function oublier() { if (!astuce) return; astuce.remove(); astuce = null; try { localStorage.setItem(VU, '1'); } catch { /* navigation privée */ } }
 
     eventail(boosters);
