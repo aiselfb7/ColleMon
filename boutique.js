@@ -164,7 +164,12 @@ export function creerBoutique({ h, animer, calme }) {
 
 /** Passe d'une page du simulateur à l'autre : l'objet choisi quitte son étagère pour la table, et y retourne. `poser()` change la page ; `avant` et `apres` : les deux adresses. */
 export async function passer(poser, avant, apres) {
-  if (!document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { poser(); return; }
+  if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { poser(); return; }
+  if (!document.startViewTransition || /^Apple/.test(navigator.vendor)) { // le moteur de Safari se ferme quand la page quittée tient entière à l'écran : un simple fondu à la place
+    poser();
+    document.querySelector('.simu')?.animate([{ opacity: 0 }, {}], { duration: 260, easing: 'ease-out' });
+    return;
+  }
   const visible = (el) => { const r = el?.getBoundingClientRect(); return r?.width && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth ? el : null; };
   const surEtagere = (lien) => visible(document.querySelector(`.s-presente-objet.s-devant[href="${CSS.escape(lien)}"] > span > *`)) ?? visible(document.querySelector(`.s-produit[href="${CSS.escape(lien)}"] .s-objet > *`));
   const surTable = () => visible(document.querySelector('.s-gauche :is(.s-paquet, .s-boite)'));

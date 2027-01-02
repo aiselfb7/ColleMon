@@ -6,9 +6,9 @@ import { dollars } from './monnaie.js';
 import { lireNote } from './notes.js';
 
 export const PSEUDO = /^[A-Za-z0-9_-]{3,16}$/;
-/** Les trois classements : le champ qui les range, leur nom, et ce qu'on en dit. */
-const TRIS = [['total', 'Dix meilleures cartes'], ['best', 'Plus belle carte'], ['luck', 'Rendement']];
-const DITS = { total: 'La valeur des dix cartes différentes les plus chères de chacun, notées ou non.', best: 'La carte la plus chère de chacun.', luck: 'Ce que valent les cartes pour 100 € dépensés, ventes comprises. Il faut avoir ouvert 50 boosters.' };
+/** Les classements : le champ qui les range, leur nom, et ce qu'on en dit. */
+const TRIS = [['total', 'Dix meilleures cartes'], ['best', 'Plus belle carte'], ['all', 'Collection'], ['luck', 'Rendement']];
+const DITS = { total: 'La valeur des dix cartes différentes les plus chères de chacun, notées ou non.', best: 'La carte la plus chère de chacun.', all: 'La valeur de toutes les cartes de chacun.', luck: 'Ce que valent les cartes pour 100 € dépensés, ventes comprises. Il faut avoir ouvert 50 boosters.' };
 
 // --- Les fiches, telles que Firestore les écrit ------------------------------------
 
@@ -32,7 +32,7 @@ export function lireFiche(doc) {
   if (!PSEUDO.test(d.name ?? '')) return null;
   return {
     uid: doc.name.split('/').pop(), name: d.name, slug: d.name.toLowerCase(), icon: AVATARS.some(([id]) => id === d.icon) ? d.icon : 'dresseur', color: /^#[0-9a-f]{6}$/.test(d.color) ? d.color : '#ffc91f',
-    total: nombre(d.total), best: nombre(d.best), luck: Number.isFinite(d.luck) ? nombre(d.luck) : null, boosters: nombre(d.boosters), distinct: nombre(d.distinct),
+    total: nombre(d.total), best: nombre(d.best), luck: Number.isFinite(d.luck) ? nombre(d.luck) : null, boosters: nombre(d.boosters), distinct: nombre(d.distinct), all: nombre(d.all), kept: nombre(d.kept),
     cards: (Array.isArray(d.cards) ? d.cards : []).slice(0, 10).map((c) => String(c).split('|')).filter(([id]) => /^[\w.-]{1,40}$/.test(id)).map(([id, kind, grade, value]) => ({ id, kind: kind === 'reverse' || kind === 'promo' ? kind : '', grade: lireNote(grade).valeur ? grade : '', value: nombre(Number(value)) })),
   };
 }
@@ -74,6 +74,7 @@ export function creerJoueurs({ h, api, choix, image, agrandir, possedee, annonce
   let fiche = null; // ma fiche en ligne
   let ouverte; // la connexion, chargée une seule fois
   const suivi = [];
+  const branches = []; // les amis et le marché : { visite(), partir(), chez(joueur) }
   function connexion() {
     ouverte ??= import('./connexion.js').then((m) => new Promise((pret) => {
       const c = m.creerConnexion(CONFIG);
@@ -114,13 +115,32 @@ export function creerJoueurs({ h, api, choix, image, agrandir, possedee, annonce
   /** Le simulateur a bougé : le score part un peu plus tard, une fois pour plusieurs gestes, et seulement si on a un compte. Sans Internet, il partira au prochain geste. */
   function bouger() {
     if (!marque()) return;
+    passer();
     clearTimeout(minuteur);
     minuteur = setTimeout(async () => {
       try {
         if (!await maFiche()) return;
         if (JSON.stringify(await api('GET', '/api/simulateur/score')) !== envoye) await enregistrer({ name: fiche.name, icon: fiche.icon, color: fiche.color });
+        await publier();
       } catch { /* la prochaine fois */ }
     }, 15_000);
+  }
+
+  let publiee; // { uid, cards, quand } : la dernière collection envoyée
+  /** Toutes mes cartes du simulateur, pour mes amis. Un envoi par minute au plus : le suivant attend son tour. */
+  async function publier() {
+    const { cards } = await api('GET', '/api/simulateur/collection');
+    if (publiee?.uid === moi.uid && publiee.cards === cards) return;
+    if (Date.now() - (publiee?.quand ?? 0) < 60_000) { setTimeout(bouger, 50_000); return; }
+    publiee = { uid: moi.uid, cards, quand: Date.now() };
+    try { await demander(':commit', { writes: [{ update: { name: `${racine}/collections/${moi.uid}`, fields: versChamps({ cards }) }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] }] }, true); } catch (e) { publiee.cards = null; throw e; }
+  }
+  let passage = 0;
+  /** Une fois par minute au plus : l'argent de mes ventes, et les demandes d'amis. */
+  function passer() {
+    if (Date.now() - passage < 60_000) return;
+    passage = Date.now();
+    setTimeout(async () => { try { if (await maFiche()) for (const b of branches) await b.visite?.(); } catch { /* la prochaine fois */ } }, 1200);
   }
 
   // --- Le classement -----------------------------------------------------------------
@@ -149,6 +169,22 @@ export function creerJoueurs({ h, api, choix, image, agrandir, possedee, annonce
       h('span', { class: 's-joueur' }, h('strong', {}, j.name), h('span', { class: 's-serie nombre' }, pluriel(j.boosters, 'booster'))),
       h('span', { class: 's-trois', 'aria-hidden': 'true' }, j.cards.slice(0, champ === 'best' ? 1 : 3).map((c) => connues.get(c.id)).filter(Boolean).map((c) => image(c, 'low'))),
       h('strong', { class: 's-score nombre' }, montrer(j, champ))));
+  }
+
+  /** Ce qui demande un compte : tant qu'il n'y en a pas, de quoi en créer un. `contenu()` est appelé une fois connecté. */
+  async function porte(phrase, contenu, titre) {
+    const zone = h('div', { class: 's-porte' });
+    async function tout() {
+      try {
+        await maFiche();
+        if (moi && fiche) { const c = await contenu(); zone.replaceChildren(...(Array.isArray(c) ? c : [c])); return; }
+      } catch (e) { zone.replaceChildren(h('div', { class: 's-accueil' }, h('h1', {}, titre)), h('p', { class: 's-rien' }, expliquer(e))); return; }
+      zone.replaceChildren(h('div', { class: 's-accueil' }, h('h1', {}, titre), h('p', { class: 's-bienvenue' }, phrase)), h('section', { class: 's-compte s-seul' }, moi ? sePresenter(tout) : seConnecter()));
+    }
+    const suivre = (change) => { if (!zone.isConnected) { suivi.splice(suivi.indexOf(suivre), 1); return; } if (change) tout(); };
+    await tout();
+    setTimeout(() => suivi.push(suivre));
+    return zone;
   }
 
   async function page() {
@@ -207,7 +243,7 @@ export function creerJoueurs({ h, api, choix, image, agrandir, possedee, annonce
     google.innerHTML = G;
     google.append('Continuer avec Google');
     const changer = (v) => (e) => { const la = e.currentTarget.closest('.s-compte'); la.replaceChildren(...seConnecter(v)); la.querySelector('input').value = mail.value; };
-    return [h('h2', {}, nouveau ? 'Crée ton compte' : 'Connecte-toi'), nouveau && h('p', { class: 's-aide' }, 'Pour entrer dans le classement avec tes meilleures cartes.'), google, faute, h('p', { class: 's-ou' }, 'ou'),
+    return [h('h2', {}, nouveau ? 'Crée ton compte' : 'Connecte-toi'), nouveau && h('p', { class: 's-aide' }, 'Pour le classement, les amis et le marché. Rien ne s’efface : tu gardes toutes tes cartes, ton argent et ta collection.'), google, faute, h('p', { class: 's-ou' }, 'ou'),
       formulaire([mailEl, passeEl], nouveau ? 'Créer mon compte' : 'Me connecter', async () => { const x = await c; await (nouveau ? x.creer : x.entrer)(mail.value.trim(), passe.value); },
         h('div', { class: 's-liens' }, h('button', { type: 'button', class: 'lien petit', onclick: changer(!nouveau) }, nouveau ? 'J’ai déjà un compte' : 'Créer un compte'),
           !nouveau && h('button', { type: 'button', class: 'lien petit', onclick: async () => { try { await (await c).oublie(mail.value.trim()); annoncer('Si un compte existe à cette adresse, un e-mail pour changer de mot de passe vient de partir.'); } catch (e) { annoncer(expliquer(e)); } } }, 'Mot de passe oublié')))].filter(Boolean);
@@ -232,15 +268,15 @@ export function creerJoueurs({ h, api, choix, image, agrandir, possedee, annonce
   function sePresenter(tout) {
     const p = profil();
     const propose = (p.name ?? '').normalize('NFD').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 16);
-    return [h('h2', {}, 'Ton pseudo'), h('p', { class: 's-aide' }, 'Tout le monde verra ton pseudo, ton dessin, tes dix meilleures cartes du simulateur et ton nombre de boosters. Jamais ton adresse e-mail ni ta vraie collection.'),
-      choisirQui({ name: propose, icon: AVATARS.some(([id]) => id === p.icon) ? p.icon : 'dresseur', color: p.color }, 'Entrer dans le classement', tout, h('div', { class: 's-liens' }, h('button', { type: 'button', class: 'lien petit', onclick: sortir }, 'Me déconnecter')))];
+    return [h('h2', {}, 'Ton pseudo'), h('p', { class: 's-aide' }, 'Tout le monde verra ton pseudo, ton dessin, tes dix meilleures cartes du simulateur, ce que vaut ta collection du simulateur et ton nombre de boosters. Tes amis verront toutes tes cartes du simulateur. Jamais ton adresse e-mail ni ta vraie collection.'),
+      choisirQui({ name: propose, icon: AVATARS.some(([id]) => id === p.icon) ? p.icon : 'dresseur', color: p.color }, 'C’est parti', tout, h('div', { class: 's-liens' }, h('button', { type: 'button', class: 'lien petit', onclick: sortir }, 'Me déconnecter')))];
   }
 
   function monCompte(tout) {
     const effacer = deuxFois('lien petit', 'Supprimer mon compte', 'Appuie encore pour tout effacer', async () => {
       const c = await connexion();
-      try { await demander(':commit', { writes: [{ delete: `${racine}/joueurs/${moi.uid}` }, { delete: `${racine}/pseudos/${fiche.slug}` }] }, true); } catch (e) { throw dire(expliquer(e)); }
-      fiche = null; envoye = ''; listes.clear();
+      try { for (const b of branches) await b.partir?.(); await demander(':commit', { writes: [{ delete: `${racine}/collections/${moi.uid}` }, { delete: `${racine}/joueurs/${moi.uid}` }, { delete: `${racine}/pseudos/${fiche.slug}` }] }, true); } catch (e) { throw dire(expliquer(e)); }
+      fiche = null; envoye = ''; publiee = null; listes.clear();
       try { await c.supprimer(); annoncer('Ton compte est effacé. Tes cartes du simulateur restent là.'); } catch (e) { await c.sortir(); throw new Error(/recent-login/.test(e.code) ? 'Ta fiche est effacée. Reconnecte-toi et recommence pour effacer aussi ton adresse.' : expliquer(e)); }
     });
     const modifier = h('button', { type: 'button', class: 'bouton', onclick: (e) => e.currentTarget.closest('.s-compte').replaceChildren(h('h2', {}, 'Modifier'), choisirQui(fiche, 'Enregistrer', tout, h('div', { class: 's-liens' }, h('button', { type: 'button', class: 'lien petit', onclick: tout }, 'Annuler')))) }, 'Modifier');
@@ -258,9 +294,16 @@ export function creerJoueurs({ h, api, choix, image, agrandir, possedee, annonce
     const retour = h('a', { class: 'bouton', href: lien('classement') }, 'Voir le classement');
     if (!j) return h('div', { class: 's-tirages' }, h('h1', {}, 'Personne ici'), h('p', {}, souci), retour);
     const vues = j.cards.map((c) => (connues.has(c.id) ? { ...connues.get(c.id), kind: c.kind, grade: c.grade, value: c.value, qty: 1, copy: 0 } : null)).filter(Boolean);
-    return h('div', { class: 's-tirages s-vitrine' }, h('div', { class: 's-tete-joueur' }, avatar(j, 'grand'), h('div', {}, h('h1', {}, j.name), h('p', {}, h('strong', { class: 'nombre' }, dollars(j.total)), ` dans ses dix meilleures cartes, après ${pluriel(j.boosters, 'booster')}.`))),
-      vues.length ? h('ul', { class: 's-grille' }, vues.map((c) => possedee(c, () => agrandir(connues.get(c.id))))) : h('p', {}, 'Pas encore de carte.'), retour);
+    let plus = { boutons: [] };
+    for (const b of branches) if (b.chez) try { plus = await b.chez(j); } catch { /* sans Internet : le reste suffit */ }
+    const somme = plus.cartes ? plus.cartes.reduce((n, c) => n + Math.round(c.value * 100) * c.qty, 0) / 100 : j.all;
+    const info = (t, v) => h('div', {}, h('dt', {}, t), h('dd', { class: 'nombre' }, v));
+    return h('div', { class: 's-tirages s-vitrine' }, h('div', { class: 's-tete-joueur' }, avatar(j, 'grand'), h('div', {}, h('h1', {}, j.name), h('div', { class: 's-boutons' }, plus.boutons, j.uid !== marque() && h('a', { class: 'bouton', href: lien('marche', j.name) }, 'Ses annonces')))),
+      h('dl', { class: 's-infos' }, info('Sa collection vaut', dollars(somme)), info('Cartes', (plus.cartes ? plus.cartes.reduce((n, c) => n + c.qty, 0) : j.kept).toLocaleString('fr-FR')), info('Différentes', j.distinct.toLocaleString('fr-FR')), info('Boosters ouverts', j.boosters.toLocaleString('fr-FR')), info('Plus belle carte', dollars(j.best)), info('Rendement pour 100 €', j.luck === null ? 'Pas encore' : dollars(j.luck))),
+      vues.length > 0 && !plus.collection && [h('h2', {}, 'Ses dix meilleures cartes'), h('ul', { class: 's-grille' }, vues.map((c) => possedee(c, () => agrandir(connues.get(c.id)))))], plus.collection ? [h('h2', {}, 'Toutes ses cartes'), plus.collection] : !vues.length && h('p', {}, 'Pas encore de carte.'), retour);
   }
 
-  return { page, pageJoueur, bouger };
+  /** Ce que les amis et le marché partagent avec les comptes. */
+  const ligne = { demander, racine, maFiche, moi: () => moi, avatar, lireFiche, depuisChamp, versChamps, expliquer, dire, connaitre: cartesDe, carte: (id) => connues.get(id), porte, PSEUDO, erreurSure: (e) => e.status >= 400 && e.status < 500 };
+  return { page, pageJoueur, bouger, ligne, marque, brancher: (b) => { branches.push(b); return b; } };
 }

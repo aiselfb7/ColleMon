@@ -8,7 +8,9 @@ import { creerPaliers, nomPalier } from './paliers.js';
 import { devanture, pochette } from './pochettes.js';
 import { eclatDe, examenDe, lireNote, nomNote } from './notes.js';
 import { creerRetours } from './retours.js';
+import { creerAmis } from './amis.js';
 import { creerJoueurs } from './joueurs.js';
+import { creerMarche } from './marche.js';
 import { creerBoutique } from './boutique.js';
 import { CONFIG } from './joueurs-config.js';
 
@@ -349,11 +351,11 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
     if (avant.length && ambiance.isConnected) animer(img, [{ opacity: 0 }, {}], { duration: 700, fill: 'none' }).then(ote); else ote();
   }
   function lieu(ici, contenu, lumiere) {
-    for (const x of [ambiance, bourse, pastille, pastillePsa, pastilleReserve]) if (x.isConnected) x.replaceWith(x.cloneNode(true)); // la page qu'on quitte les garde le temps du passage
+    for (const x of [ambiance, bourse, pastille, pastillePsa, pastilleReserve, ...(amis ? [amis.pastille] : [])]) if (x.isConnected) x.replaceWith(x.cloneNode(true)); // la page qu'on quitte les garde le temps du passage
     affiche = null;
     montrerBourse();
     const onglet = (page, nom, href) => h('a', { href, 'aria-current': ici === page ? 'page' : null }, nom);
-    const nav = h('nav', { class: 's-nav', 'aria-label': 'Simulateur' }, onglet('classiques', 'Classiques', '#/simulateur'), onglet('creations', 'Créations', lien('creations')), onglet('promos', 'Promos', lien('promos')), onglet('reserve', ['Réserve', pastilleReserve], lien('reserve')), onglet('cartes', ['Cartes', pastillePsa], lien('cartes')), onglet('paliers', ['Paliers', pastille], lien('paliers')), onglet('tirages', 'Tirages', lien('tirages')), CONFIG && onglet('classement', 'Classement', lien('classement')));
+    const nav = h('nav', { class: 's-nav', 'aria-label': 'Simulateur' }, onglet('classiques', 'Classiques', '#/simulateur'), onglet('creations', 'Créations', lien('creations')), onglet('promos', 'Promos', lien('promos')), onglet('reserve', ['Réserve', pastilleReserve], lien('reserve')), onglet('cartes', ['Cartes', pastillePsa], lien('cartes')), marche && onglet('marche', 'Marché', lien('marche')), onglet('paliers', ['Paliers', pastille], lien('paliers')), onglet('tirages', 'Tirages', lien('tirages')), amis && onglet('amis', ['Amis', amis.pastille], lien('amis')), joueurs && onglet('classement', 'Classement', lien('classement')));
     centrer(nav, '[aria-current]');
     eclairer(lumiere);
     return [boutique.incliner(h('div', { class: 'simu' }, ambiance,
@@ -596,6 +598,10 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
 
   const retours = creerRetours({ h, api, image, pluriel, pourcent, lien, noter, vendre, annoncer, animer, calme, enBoitier, possedee, franchis: paliers.franchis });
   const joueurs = CONFIG && creerJoueurs({ h, api, choix, image, agrandir, possedee, annoncer, lien, pluriel, profil, deuxFois });
+  /** L'image d'un booster, d'un article ou d'une création, tels que la réserve les décrit. */
+  const objetDe = (p) => (p.gone ? h('span', { class: 's-uni' }) : p.box ? (p.what === 'bug' ? buguee(p.box, 'photo') : imageArticle(p.box, p.set)) : p.pack ? sachet(p.pack) : photo(p.art, p.set, 'photo'));
+  const marche = joueurs && joueurs.brancher(creerMarche({ h, api, choix, image, enBoitier, objetDe, annoncer, lien, pluriel, deuxFois, noter, numero }, joueurs));
+  const amis = joueurs && joueurs.brancher(creerAmis({ h, api, choix, image, agrandir, possedee, annoncer, lien, pluriel, deuxFois }, joueurs));
   /** Les cartes notées revenues, à découvrir. */
   async function pageRetours() {
     const { ready, account } = await api('GET', '/api/simulateur/gradation');
@@ -633,6 +639,7 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
       h('button', { type: 'button', class: `s-carte${r.grade ? ' s-gradee' : ''}`, 'aria-label': 'Voir en grand', onclick: () => agrandir(d) }, r.grade ? enBoitier(r, 'zoom') : image(r, 'high'), r.kind === 'reverse' && !r.grade && h('span', { class: 's-reflet s-fixe' })),
       h('div', { class: 's-volet' }, infos(r), h('p', { class: 's-valeur nombre' }, dollars(r.value)), h('p', { class: 's-serie' }, [r.grade && nomNote(r.grade), r.qty > 1 && `Tu en as ${r.qty}`, r.kind === 'promo' && 'Réimpression, sans vrai prix connu'].filter(Boolean).join('. ')),
         h('div', { class: 's-boutons' }, bouton(`Vendre, +${dollars(r.value)}`, true, ceder(r, 1)), r.qty > 1 && bouton(`Vendre les ${r.qty}, +${dollars(Math.round(r.value * 100) * r.qty / 100)}`, false, ceder(r, r.qty)), r.grade && h('button', { type: 'button', class: 'bouton', onclick: () => retours.examiner({ ...r, copie: copieDe(r) }) }, 'Voir l’examen')),
+        marche?.volet(r, () => { fenetre.close(); change({ vendues: 1 }); }),
         !r.grade && r.kind !== 'promo' && retours.volet(d, r.value, envoyer))), fermer);
     document.querySelector('.simu').append(fenetre);
     fenetre.showModal();
@@ -1209,7 +1216,7 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
   // --- La réserve ------------------------------------------------------------------
 
   /** Les lots pareils, réunis : [{ cle, lots, nom, serie, boosters, paye, … }], les plus gros d'abord. */
-  const parPile = (lots) => [...Map.groupBy(lots, (l) => `${l.what}:${l.ref}`)].map(([cle, l]) => ({ ...l[0], cle, ids: l.map((x) => x.id), qty: l.reduce((n, x) => n + x.qty, 0), boosters: l.reduce((n, x) => n + x.boosters, 0), paid: l.reduce((n, x) => n + Math.round(x.paid * 100), 0) / 100 }))
+  const parPile = (lots) => [...Map.groupBy(lots, (l) => `${l.what}:${l.ref}`)].map(([cle, l]) => ({ ...l[0], cle, ids: l.map((x) => x.id), qty: l.reduce((n, x) => n + x.qty, 0), boosters: l.reduce((n, x) => n + x.boosters, 0), paid: l.reduce((n, x) => n + Math.round(x.paid * 100), 0) / 100, aRendre: l.filter((x) => !x.bought) }))
     .sort((a, b) => b.boosters - a.boosters || b.paid - a.paid);
 
   /** Ce qui attend sur l'étagère, et le bouton qui ouvre tout. */
@@ -1221,12 +1228,13 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
       const piles = parPile(lots);
       const ouvrables = piles.filter((p) => !p.gone);
       const n = ouvrables.reduce((x, p) => x + p.boosters, 0);
-      const rendre = (p) => deuxFois('lien petit', p.paid ? `Rendre, +${dollars(p.paid)}` : 'Retirer', p.paid ? 'Appuie encore pour rendre' : 'Appuie encore pour retirer', async () => { const r = await api('POST', '/api/simulateur/reserve/rendre', { ids: p.ids }); noter(r.account); annoncer(p.paid ? `+${dollars(r.gained)} dans ton portefeuille.` : 'C’est retiré.'); await relire(); });
-      const objet = (p) => (p.gone ? h('span', { class: 's-uni' }) : p.box ? (p.what === 'bug' ? buguee(p.box, 'photo') : imageArticle(p.box, p.set)) : p.pack ? sachet(p.pack) : photo(p.art, p.set, 'photo'));
+      const rendre = ({ aRendre, ...p }) => { const ids = aRendre.map((x) => x.id); const paid = aRendre.reduce((x, l) => x + Math.round(l.paid * 100), 0) / 100; return deuxFois('lien petit', paid ? `Rendre${ids.length < p.ids.length ? ` ${aRendre.reduce((x, l) => x + l.qty, 0)}` : ''}, +${dollars(paid)}` : 'Retirer', paid ? 'Appuie encore pour rendre' : 'Appuie encore pour retirer', async () => { const r = await api('POST', '/api/simulateur/reserve/rendre', { ids }); noter(r.account); annoncer(paid ? `+${dollars(r.gained)} dans ton portefeuille.` : 'C’est retiré.'); await relire(); }); };
+      const objet = objetDe;
       const etale = (p) => h('li', { class: 's-attente-la' }, h(p.gone ? 'div' : 'a', { class: 's-produit', href: p.gone ? null : lien('reserve', p.cle), 'aria-label': p.gone ? null : `Ouvrir ${p.name}, ${pluriel(p.boosters, 'booster')}` },
         h('span', { class: 's-objet' }, !p.box && p.qty > 1 ? h('span', { class: 's-eventail' }, [1, -1, 0].slice(p.qty > 2 ? 0 : 1).map((i) => h('span', { style: `--i:${i}` }, objet(p)))) : objet(p), p.qty > 1 && h('b', { class: 's-combien nombre' }, String(p.qty))),
         h('span', { class: 's-etiquette' }, h('span', { class: 's-nom' }, p.name), h('span', { class: 's-serie' }, p.gone ? 'Il ne s’ouvre plus.' : p.box ? [p.set?.id && !/^divers/.test(p.set.id) && p.set.name !== p.name && p.set.name, pluriel(p.boosters, 'booster')].filter(Boolean).join(', ') : pluriel(p.boosters, 'booster')))),
-      p.paid || p.gone ? rendre(p) : h('span', { class: 'petit discret' }, 'Cadeau d’un palier'));
+      p.aRendre.some((l) => l.paid) || (p.gone && p.aRendre.length) ? rendre(p) : h('span', { class: 'petit discret' }, p.aRendre.length ? 'Cadeau d’un palier' : 'Acheté à un joueur'),
+      marche && !p.gone && h('button', { type: 'button', class: 'lien petit', onclick: () => marche.vendreLot(p, () => relire().catch((e) => annoncer(e.message))).catch((e) => annoncer(e.message)) }, 'Vendre à un joueur'));
       zone.replaceChildren(...(piles.length ? [
         h('div', { class: 's-accueil' }, h('h1', {}, n ? `${pluriel(n, 'booster')} en réserve` : 'Ta réserve'), n > 0 && h('p', { class: 's-bienvenue' }, ouvrables.length > 1 ? 'Ouvre tout d’un coup, ou touche une pile pour n’ouvrir qu’elle.' : 'Ouvre-les maintenant, ou empiles-en d’autres.'),
           h('div', { class: 's-outils' }, n > 0 && h('a', { class: 'bouton fort s-tout', href: lien('reserve', 'tout') }, 'Tout ouvrir'))),
@@ -1300,6 +1308,6 @@ export function creerSimulateur({ h, api, choix, euros: enVrai, pluriel, logo, i
   return async () => {
     await ouvrirCompte();
     const [, , page = '', arg = ''] = location.hash.split('/').map(decodeURIComponent);
-    return page === 'booster' && arg ? pageBooster(arg) : page === 'coffret' && arg ? pageCoffret(arg) : page === 'cadeau' && arg ? pageCadeau(arg) : page === 'reserve' ? (arg ? pageOuvrirReserve(arg) : pageReserve()) : page === 'coffrets' ? pageCoffrets() : page === 'creations' ? pageCreations() : page === 'promos' ? pagePromos() : page === 'creation' && arg ? pageCreation(arg) : page === 'cartes' ? pageCartes() : page === 'retours' ? pageRetours() : page === 'tirages' ? pageTirages() : page === 'paliers' ? pagePaliers() : joueurs && page === 'classement' ? lieu('classement', await joueurs.page()) : joueurs && page === 'joueur' && arg ? lieu('classement', await joueurs.pageJoueur(arg)) : pageBoosters();
+    return page === 'booster' && arg ? pageBooster(arg) : page === 'coffret' && arg ? pageCoffret(arg) : page === 'cadeau' && arg ? pageCadeau(arg) : page === 'reserve' ? (arg ? pageOuvrirReserve(arg) : pageReserve()) : page === 'coffrets' ? pageCoffrets() : page === 'creations' ? pageCreations() : page === 'promos' ? pagePromos() : page === 'creation' && arg ? pageCreation(arg) : page === 'cartes' ? pageCartes() : page === 'retours' ? pageRetours() : page === 'tirages' ? pageTirages() : page === 'paliers' ? pagePaliers() : marche && page === 'marche' ? lieu('marche', await marche.page(arg)) : amis && page === 'amis' ? lieu('amis', await amis.page()) : joueurs && page === 'classement' ? lieu('classement', await joueurs.page()) : joueurs && page === 'joueur' && arg ? lieu('classement', await joueurs.pageJoueur(arg)) : pageBoosters();
   };
 }

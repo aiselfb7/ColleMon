@@ -833,3 +833,47 @@ html[data-lieu=simulateur]::view-transition-group(simu-trait) { animation-durati
   .simu .s-grille { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.3rem .7rem; font-size: .8125rem; }
   .simu .s-bilan-raretes { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 }
+/* Les amis et le marché. */
+.simu .s-porte { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; width: 100%; min-width: 0; }
+@media (max-width: 1720px) and (min-width: 701px) { .simu .s-tete:has(.s-nav > :nth-child(9)) { grid-template-columns: 1fr auto 1fr; row-gap: 0; } .simu .s-tete:has(.s-nav > :nth-child(9)) .s-bourse { grid-column: 3; justify-self: end; } .simu .s-tete:has(.s-nav > :nth-child(9)) .s-nav { grid-row: 2; grid-column: 1 / -1; justify-self: center; } }
+.simu .s-seul { width: min(24rem, 100%); margin: 0 auto 4rem; }
+.simu .s-ligne { display: flex; gap: .6rem; }
+.simu .s-ligne > :first-child { flex: 1; min-width: 0; }
+.simu .s-amis { display: grid; align-content: start; gap: 2rem; }
+.simu .s-amis ol { margin-top: 0; }
+.simu .s-amis h2, .simu .s-vitrine h2 { font-size: 1.3rem; }
+.simu .s-demandes ul { margin: .5rem 0 0; padding: 0; list-style: none; }
+.simu .s-rangs .s-demandes li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; padding: .6rem 0; }
+.simu .s-rangs .s-demandes li > a { display: flex; align-items: center; gap: .8rem; padding: 0; background: none; }
+.simu .s-demandes .avatar { width: 3rem; }
+.simu .s-demandes .s-boutons { width: auto; }
+.simu .s-demandes .s-boutons .bouton { flex: none; padding: .5rem 1rem; }
+.simu .s-tete-joueur h1 { margin-bottom: .7rem; }
+.simu .s-tete-joueur .s-boutons { align-items: center; }
+.simu .s-infos { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 1.2rem 1.6rem; width: 100%; margin: 0; padding: 1.1rem 0; border-block: 1px solid var(--trait); }
+.simu .s-infos dt { color: var(--discret); font-size: .9375rem; }
+.simu .s-infos dd { margin: .1rem 0 0; font: 780 1.35rem/1.2 var(--titre); }
+.simu .s-outils-amis { flex-wrap: wrap; justify-content: flex-start; width: 100%; }
+.simu .s-outils-amis .s-chercher { max-width: 22rem; }
+.simu .s-suite { display: grid; justify-items: center; width: 100%; margin: 1.5rem 0 3rem; }
+.simu .s-suite .s-rien { display: grid; justify-items: center; gap: 1rem; }
+.simu .s-rayon-marche .s-outils select { max-width: 12rem; }
+.simu .s-marche .s-dessous { color: var(--hausse); font-weight: 700; }
+.simu .s-scelle { position: relative; --o: 12rem; display: grid; align-items: end; }
+.simu .s-lot { --o: 12rem; }
+.simu .s-carnet > :is(.s-scelle, .s-lot) { width: 100%; }
+.simu .s-carnet .s-combien { display: none; }
+.simu .s-attente-la .lien { max-width: 100%; padding-inline: .3rem; white-space: normal; }
+.simu .s-ton-prix { display: grid; gap: .6rem; margin-top: .6rem; }
+.simu .s-ton-prix label { display: grid; gap: .3rem; font-weight: 600; text-align: left; }
+.simu .s-ton-prix input { width: 100%; padding: .65rem .8rem; border-radius: 10px; font-size: 1rem; }
+.simu .s-euro { display: flex; align-items: center; gap: .5rem; color: var(--discret); }
+.simu .s-proposer { margin-top: .3rem; }
+@media (max-width: 700px) {
+  .simu .s-infos { grid-template-columns: 1fr 1fr; }
+  .simu .s-scelle, .simu .s-lot { --o: 8rem; }
+  .simu .s-carnet > :is(.s-scelle, .s-lot) { width: min(100%, 13rem); margin: auto; }
+  .simu .s-carnet .s-objet > .s-bug { height: 9.5rem; }
+  .simu .s-carnet .s-bug .detouree { width: min(100%, calc(9.5rem * var(--ratio))); }
+  .simu .s-proposer > .bouton { width: 100%; }
+}
